@@ -1,0 +1,16 @@
+# API + journal des prédictions partagé avec l'hôte (pour lancer le monitoring depuis l'hôte).
+#
+#   python train.py                 # exporte le champion dans artifacts/
+#   docker compose up --build -d    # http://localhost:8000/docs
+#   python -m monitoring.run_monitoring --log monitoring/logs/predictions.jsonl
+
+services:
+  api:
+    build: .
+    image: credit-risk-xai:latest
+    container_name: credit-risk-xai-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./monitoring/logs:/app/monitoring/logs
+    restart: unless-stopped

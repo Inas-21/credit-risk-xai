@@ -177,9 +177,10 @@ Déclenchée sur push vers `main`, sur pull request et manuellement :
 - Vérifié localement en rejouant toutes les étapes dans un clone vierge du dépôt.
 
 ### Étape 11 : Docker
-- `Dockerfile` : `python:3.12-slim`, installation des requirements, copie de `src/`, `app.py` et des artefacts exportés du modèle ; `CMD uvicorn app:app --host 0.0.0.0 --port 8000`.
-- `docker-compose.yml` (optionnel) : service `mlflow` (UI sur 5000) et service `api` (8000).
-- Vérifier : `docker build -t credit-xai .` puis `docker run -p 8000:8000 credit-xai`.
+- `Dockerfile` : `python:3.12-slim` avec `libgomp1` (XGBoost), dépendances minimales `requirements-api.txt` (`mlflow-skinny`, sans Evidently ni matplotlib), copie de `src/`, `app.py` et `artifacts/` (champion exporté), `MODEL_SOURCE=local`, utilisateur non root, `HEALTHCHECK` sur `/health`. Image d'environ 1,4 Go.
+- `.dockerignore` en liste blanche (seuls les fichiers nécessaires entrent dans le contexte).
+- `docker-compose.yml` : service `api` avec un volume `monitoring/logs`, pour que le journal des prédictions du conteneur soit lu par le monitoring sur l'hôte. Parcours vérifié : trafic HTTP vers le conteneur, journal sur l'hôte, alerte du monitoring. L'interface MLflow n'est pas dans compose : les chemins d'artefacts absolus de l'hôte ne sont pas lisibles depuis un conteneur ; on utilise `mlflow ui` en local.
+- CI : job `docker` (après `test`) qui récupère le modèle entraîné en CI, construit l'image (cache GHA), lance le conteneur et vérifie `/health` et `/predict`.
 
 ### Étape 12 (bonus) : XAI + GenAI
 - `src/genai.py` : construire un prompt à partir de la proba et du top 3 SHAP, puis demander à un LLM (API ou modèle local via Ollama) une explication compréhensible pour un conseiller bancaire ou un client.

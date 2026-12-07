@@ -78,6 +78,27 @@ curl -X POST localhost:8000/predict -H "Content-Type: application/json" -d '{
 
 Les valeurs SHAP sont en log-odds : `base_value + somme de toutes les contributions = logit(P(défaut))`. Chaque prédiction, avec ses 20 valeurs SHAP, est ajoutée à `monitoring/logs/predictions.jsonl` pour le monitoring de dérive.
 
+## Docker
+
+L'image embarque le modèle champion exporté dans `artifacts/` par `train.py`. Elle n'a pas besoin de MLflow pour fonctionner.
+
+```bash
+python train.py                               # si artifacts/ est vide
+docker build -t credit-risk-xai .
+docker run -p 8000:8000 credit-risk-xai       # http://localhost:8000/docs
+```
+
+Avec docker compose, le journal des prédictions est partagé avec l'hôte, ce qui permet de lancer le monitoring sur le trafic reçu par le conteneur :
+
+```bash
+docker compose up --build -d
+python -m monitoring.simulate_drift --scenario economic_shock --url http://localhost:8000
+python -m monitoring.run_monitoring --log monitoring/logs/predictions.jsonl
+docker compose down
+```
+
+Caractéristiques de l'image : `python:3.12-slim` (environ 1,4 Go), dépendances minimales ([requirements-api.txt](requirements-api.txt)), utilisateur non root, `HEALTHCHECK` sur `/health`.
+
 ## Monitoring de la dérive des explications
 
 ```bash
@@ -114,6 +135,7 @@ Exemples de rapports : [monitoring/reports/](monitoring/reports/).
 3. **Entraînement rapide** : `train.py --quick` (SHAP, MLflow, Model Registry) ;
 4. **Tests** : `pytest` (77 tests : données, préprocessing, cohérence des explications, API, PSI, monitoring) ;
 5. **Validation des explications** du modèle entraîné : additivité SHAP, cohérence du top 3, déterminisme, importance non dégénérée, sens métier ;
-6. **Monitoring** : aucune alerte sur du trafic sans dérive, et une alerte **obligatoire** sur le scénario de dérive (la CI échoue si la dérive n'est pas détectée).
+6. **Monitoring** : aucune alerte sur du trafic sans dérive, et une alerte **obligatoire** sur le scénario de dérive (la CI échoue si la dérive n'est pas détectée) ;
+7. **Docker** : construction de l'image avec le modèle entraîné, démarrage du conteneur, puis test de `/health` et `/predict`.
 
 Les rapports (pytest, importance globale, monitoring) sont publiés comme artefacts du workflow.

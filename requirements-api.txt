@@ -1,0 +1,12 @@
+# Dépendances minimales de l'API (image Docker) : mêmes versions que requirements.txt,
+# sans Evidently / matplotlib / mlflow complet (mlflow-skinny suffit pour le pyfunc).
+pandas==2.3.3
+numpy==2.5.5
+scikit-learn==1.9.1
+xgboost==3.4.1
+shap==0.54.1
+mlflow-skinny==3.18.0
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+cloudpickle==3.1.3

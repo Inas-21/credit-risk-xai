@@ -1,0 +1,9 @@
+# Seuls requirements-api.txt, src/, app.py et artifacts/ sont nécessaires à l'image
+*
+!requirements-api.txt
+!app.py
+!src/
+!artifacts/
+**/__pycache__
+**/*.pyc
+artifacts/.gitkeep

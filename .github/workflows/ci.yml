@@ -95,6 +95,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Transmettre le modèle au job Docker
+        uses: actions/upload-artifact@v7
+        with:
+          name: model-artifacts
+          path: artifacts/
+          include-hidden-files: false
+          retention-days: 1
+
       - name: Publier les rapports
         if: always()
         uses: actions/upload-artifact@v7
@@ -106,3 +114,55 @@ jobs:
             artifacts/global_importance.json
             monitoring/reports/
           retention-days: 14
+
+  docker:
+    name: Image Docker de l'API
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Récupérer le modèle entraîné
+        uses: actions/download-artifact@v8
+        with:
+          name: model-artifacts
+          path: artifacts/
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Construire l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: credit-risk-xai:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test de fumée du conteneur
+        run: |
+          docker run -d --name api -p 8000:8000 credit-risk-xai:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 2; done
+          echo
+          curl -sf localhost:8000/health | python -c "import json,sys; h=json.load(sys.stdin); assert h['model_loaded'], h; print(h)"
+          python - <<'PY'
+          import json, urllib.request
+          app = {"duration": 48, "credit_amount": 5951, "installment_commitment": 2,
+                 "residence_since": 2, "age": 22, "existing_credits": 1, "num_dependents": 1,
+                 "checking_status": "0<=X<200", "credit_history": "existing paid",
+                 "purpose": "radio/tv", "savings_status": "<100", "employment": "1<=X<4",
+                 "personal_status": "female div/dep/mar", "other_parties": "none",
+                 "property_magnitude": "real estate", "other_payment_plans": "none",
+                 "housing": "own", "job": "skilled", "own_telephone": "none",
+                 "foreign_worker": "yes"}
+          req = urllib.request.Request("http://localhost:8000/predict", json.dumps(app).encode(),
+                                       {"Content-Type": "application/json"})
+          body = json.load(urllib.request.urlopen(req))
+          assert 0 <= body["default_probability"] <= 1 and len(body["top_factors"]) == 3, body
+          print(json.dumps(body, indent=2))
+          PY
+
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs api || true
