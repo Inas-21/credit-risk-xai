@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Environnements
+.venv/
+venv/
+.env
+
+# Données (téléchargées / générées par script)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# MLflow
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Artefacts du modèle exportés par train.py
+artifacts/*
+!artifacts/.gitkeep
+
+# Monitoring : logs de production générés
+monitoring/logs/*
+!monitoring/logs/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Énoncé du projet (non versionné)
+*.pdf

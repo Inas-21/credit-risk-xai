@@ -1,0 +1,17 @@
+[project]
+name = "credit-risk-xai"
+version = "0.1.0"
+description = "Prédiction explicable du risque de défaut de crédit (SHAP + MLflow + FastAPI + monitoring de dérive)"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

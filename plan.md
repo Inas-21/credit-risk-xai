@@ -1,0 +1,269 @@
+# Plan de réalisation : prédiction explicable du risque de défaut de crédit
+
+Module MLOps et Cloud computing, ENSAM Rabat, INDIA S5 (2026/2027)
+
+Objectif : un système de prédiction du défaut de crédit qui couvre les trois piliers de l'XAI : **explicabilité globale**, **explicabilité locale** et **surveillance de la dérive des explications**. Les explications SHAP sont intégrées à toute la chaîne MLOps : MLflow, puis API, puis monitoring. Bonus : une couche « XAI + GenAI ».
+
+---
+
+## 0. Règles du dépôt
+
+- Les commits sont faits **uniquement au nom de l'étudiant** : pas de ligne `Co-Authored-By`, pas de mention d'un assistant IA dans les commits, les PR ou le README.
+- Vérifier avant le premier commit : `git config user.name` et `git config user.email` doivent être les vôtres.
+- Petits commits fréquents, un par étape ci-dessous, avec des messages clairs (`feat: ...`, `test: ...`, `ci: ...`, `docs: ...`).
+
+---
+
+## 1. Choix techniques
+
+| Composant | Choix | Raison |
+|---|---|---|
+| Dataset | **German Credit (UCI / OpenML `credit-g`)** | 1 000 lignes, 20 variables : léger, téléchargeable par script, CI rapide. Home Credit est trop lourd pour la CI. |
+| Modèle | **XGBoost** (LightGBM à comparer en option) | Données tabulaires ; SHAP TreeExplainer exact et rapide. |
+| Explicabilité | `shap.TreeExplainer` | Explications locales et globales. |
+| Tracking / Registry | **MLflow** (backend local `sqlite:///mlflow.db`) | `mlflow.shap.log_explanation` et `mlflow.shap.log_explainer`, plus le Model Registry. |
+| API | **FastAPI** + Pydantic + Uvicorn | `/predict` renvoie la prédiction et le top 3 des facteurs SHAP. |
+| Monitoring | **PSI maison** sur les valeurs SHAP + **Evidently** (rapport HTML) | Dérive des données ET dérive des explications. |
+| Qualité | `ruff` (lint/format), `pytest`, GitHub Actions | |
+| Conteneur | Docker | |
+| GenAI (bonus) | LLM qui reformule le top 3 SHAP en langage naturel | « XAI + GenAI » de l'énoncé. |
+
+Python 3.12. Les versions sont épinglées dans `requirements.txt`.
+
+---
+
+## 2. Arborescence cible
+
+```
+credit-risk-xai/
+├── data/
+│   ├── raw/                 # téléchargé par script (gitignored)
+│   └── processed/           # train/test/reference/production (gitignored)
+├── notebooks/
+│   ├── 01_eda.ipynb
+│   └── 02_shap_analysis.ipynb
+├── src/
+│   ├── __init__.py
+│   ├── config.py            # chemins, seed, noms MLflow, features
+│   ├── data.py              # téléchargement, nettoyage, split
+│   ├── features.py          # préprocessing (encodage catégorielles)
+│   ├── explain.py           # fonctions SHAP (global, local, top-k)
+│   └── genai.py             # (bonus) explication en langage naturel
+├── train.py                 # entraînement + SHAP + MLflow
+├── app.py                   # FastAPI
+├── monitoring/
+│   ├── psi.py               # calcul PSI (features + valeurs SHAP)
+│   ├── simulate_drift.py    # génère un lot "production" dérivé
+│   ├── run_monitoring.py    # PSI + rapport Evidently
+│   └── reports/             # exemples HTML/JSON générés
+├── tests/
+│   ├── conftest.py
+│   ├── test_data.py
+│   ├── test_explain.py      # cohérence des explications
+│   ├── test_api.py
+│   └── test_psi.py
+├── .github/workflows/ci.yml
+├── Dockerfile
+├── docker-compose.yml       # api + serveur mlflow (optionnel)
+├── requirements.txt
+├── requirements-dev.txt
+├── Makefile                 # raccourcis : setup / train / serve / test / monitor
+├── pyproject.toml           # config ruff + pytest
+├── .gitignore
+├── README.md
+└── rapport/
+    ├── rapport.md (ou .pdf)
+    └── figures/
+```
+
+---
+
+## 3. Étapes de réalisation
+
+### Étape 1 : initialisation du projet
+- Créer le dossier, `git init`, puis `.gitignore` (data/, mlruns/, mlflow.db, .venv/, __pycache__/, *.html générés hors exemples).
+- Créer le venv, `requirements.txt` (pandas, numpy, scikit-learn, xgboost, shap, mlflow, fastapi, uvicorn, pydantic, evidently, matplotlib) et `requirements-dev.txt` (pytest, httpx, ruff).
+- `pyproject.toml` : configuration ruff et pytest.
+- `src/config.py` : `RANDOM_STATE=42`, chemins, `MLFLOW_TRACKING_URI`, `EXPERIMENT_NAME="credit-risk-xai"`, `MODEL_NAME="credit-risk-xgb"`.
+- Créer le dépôt GitHub et faire le premier push.
+
+**Critère de fin :** `pip install -r requirements.txt` fonctionne, le dépôt est en ligne.
+
+### Étape 2 : données et EDA
+- `src/data.py` :
+  - `load_raw()` : télécharge German Credit (`sklearn.datasets.fetch_openml("credit-g", version=1)`) et met le résultat en cache dans `data/raw/`.
+  - Cible : `class` vaut `bad` → 1 (défaut), `good` → 0.
+  - `split()` : train/test stratifié (80/20, seed fixe).
+  - Créer aussi un **jeu de référence** (= test) et un **jeu « production »**, utilisé plus tard pour simuler la dérive.
+- `notebooks/01_eda.ipynb` : distributions, déséquilibre des classes (70/30), corrélations, valeurs manquantes.
+
+**Critère de fin :** `python -m src.data` produit les CSV dans `data/processed/`.
+
+### Étape 3 : préprocessing
+- `src/features.py` : variables catégorielles → encodage (OneHot, ou type `category` natif XGBoost pour garder des noms de features lisibles dans SHAP) ; variables numériques laissées brutes (pas besoin de scaling pour les arbres).
+- Décision à documenter dans le rapport : le **one-hot** éclate une variable en plusieurs colonnes SHAP. Solution : agréger les valeurs SHAP par variable d'origine (somme), ou utiliser l'encodage catégoriel natif.
+- Sauvegarder la liste ordonnée des features (`feature_names.json`). Elle sert à l'API et aux tests.
+
+### Étape 4 : `train.py` (entraînement, SHAP et MLflow)
+Le cœur du critère « Intégration MLOps » (35 %).
+
+1. Charger les données et préprocesser.
+2. Entraîner XGBoost (`scale_pos_weight` pour le déséquilibre). Petite recherche d'hyperparamètres (grille ou Optuna), chaque essai étant un run MLflow enfant (optionnel).
+3. Évaluer : ROC-AUC, F1, précision, rappel, matrice de confusion, **coût métier** (un faux négatif coûte 5 fois plus qu'un faux positif, comme dans la doc German Credit) ; choix du seuil.
+4. Calculer SHAP sur le jeu test avec `shap.TreeExplainer(model)`.
+5. **Logger dans MLflow** (un run) :
+   - `mlflow.log_params`, `mlflow.log_metrics`
+   - `mlflow.xgboost.log_model(model, "model", signature=..., input_example=...)`
+   - `mlflow.shap.log_explanation(model.predict_proba..., X_sample)` : explication globale native
+   - `mlflow.shap.log_explainer(explainer, "explainer")` : **explainer consigné avec le modèle**
+   - Artefacts : `shap_summary.png` (beeswarm), `shap_bar.png` (importance moyenne |SHAP|), `shap_waterfall_example.png` (un client), `confusion_matrix.png`
+   - `shap_values_reference.parquet` : **distribution SHAP de référence**, utilisée par le monitoring
+   - `global_importance.json` : top features et mean |SHAP|
+   - `feature_names.json`, seuil de décision
+6. Enregistrer dans le **Model Registry** (`mlflow.register_model`) et poser l'alias `champion` sur la meilleure version.
+7. Arguments CLI (`--n-estimators`, `--max-depth`, `--model-type xgb|lgbm`) pour pouvoir lancer plusieurs runs et les comparer dans l'UI MLflow.
+
+**Critère de fin :** `python train.py` crée un run visible dans `mlflow ui` avec le modèle, l'explainer, les plots SHAP et la version enregistrée dans le Registry.
+
+### Étape 5 : module d'explication réutilisable (`src/explain.py`)
+- `get_explainer(model)`
+- `local_explanation(explainer, x_row, feature_names, k=3)` : renvoie les `k` features au |SHAP| le plus élevé, avec la valeur de la feature, la contribution SHAP et le sens (augmente ou diminue le risque).
+- `global_importance(shap_values)` : mean |SHAP| par feature.
+- `check_additivity(base_value, shap_row, model_output)` : vérifie que la somme des SHAP plus la base value est égale à la sortie du modèle (en log-odds). Fonction réutilisée dans les tests.
+- Le même code sert dans `train.py`, `app.py` et les tests : une seule source de vérité.
+
+### Étape 6 : notebook d'analyse SHAP
+- `notebooks/02_shap_analysis.ipynb` : summary plot, bar plot, dependence plots (ex. `duration`, `credit_amount`, `checking_status`), waterfall de 2 clients (un accepté, un refusé), force plot.
+- Ces figures alimentent directement le rapport.
+
+### Étape 7 : `app.py` (API FastAPI)
+- Au démarrage (`lifespan`), charger depuis MLflow : `models:/credit-risk-xgb@champion`, plus l'explainer (artefact du même run) et les `feature_names`. Prévoir un fallback sur des fichiers locaux exportés (`artifacts/`) pour Docker et la CI.
+- Schéma Pydantic `CreditApplication` : un champ par feature, types et valeurs autorisées (Literal/Enum pour les catégorielles), et un exemple dans la doc OpenAPI.
+- Endpoints :
+  - `GET /health` : statut et version du modèle chargé
+  - `POST /predict` : réponse
+    ```json
+    {
+      "default_probability": 0.72,
+      "prediction": "bad",
+      "threshold": 0.5,
+      "model_version": "3",
+      "base_value": -0.85,
+      "top_factors": [
+        {"feature": "checking_status", "value": "<0", "shap_value": 0.61, "effect": "increases_risk"},
+        {"feature": "duration", "value": 48, "shap_value": 0.44, "effect": "increases_risk"},
+        {"feature": "savings_status", "value": "<100", "shap_value": 0.21, "effect": "increases_risk"}
+      ]
+    }
+    ```
+  - `POST /predict/batch` (optionnel)
+  - `GET /explain/global` : importance globale (lue depuis `global_importance.json`)
+  - (bonus) `POST /predict/explain-text` : explication en langage naturel (GenAI)
+- **Journaliser chaque prédiction** (inputs, proba, valeurs SHAP complètes) dans `monitoring/logs/predictions.jsonl` (ou SQLite). Ce sont les données « production » du monitoring.
+
+**Critère de fin :** `uvicorn app:app` puis `/docs` dans le navigateur ; `/predict` renvoie la prédiction et le top 3 SHAP.
+
+### Étape 8 : monitoring de la dérive des explications (`monitoring/`)
+- `psi.py` :
+  - `psi(reference, current, bins=10)` : bins par quantiles de la référence, epsilon pour éviter log(0).
+  - Seuils classiques : PSI < 0,1 stable ; 0,1 à 0,25 dérive modérée ; > 0,25 dérive forte.
+  - Appliqué à **(a)** chaque feature d'entrée, **(b)** chaque colonne de valeurs SHAP, **(c)** le classement global d'importance (ex. corrélation de Spearman entre le top-k de référence et le top-k actuel).
+- `simulate_drift.py` : construit un lot « production » dérivé (ex. `credit_amount` × 1,5, plus de `checking_status = "<0"`, durées plus longues), l'envoie à l'API (ou calcule les SHAP directement) et écrit les logs.
+- `run_monitoring.py` :
+  - charge les SHAP de référence (artefact MLflow) et les SHAP de production (logs) ;
+  - calcule les PSI et sort `psi_report.json` plus un graphique (barres PSI par feature, avec les seuils) ;
+  - génère un **rapport Evidently** (`DataDriftPreset`) sur les features ET sur un DataFrame des valeurs SHAP, sauvegardé en `monitoring/reports/evidently_shap_drift.html` ;
+  - logge les PSI comme métriques dans un run MLflow « monitoring » (traçabilité) ;
+  - alerte (code de sortie non nul ou message) si un PSI SHAP dépasse 0,25.
+- Montrer dans le rapport les deux scénarios : **sans dérive** (lot tiré de la même distribution, PSI faibles) et **avec dérive** (PSI élevés sur les variables modifiées).
+- Point intéressant à commenter : une dérive des données n'entraîne pas toujours une dérive des explications, et l'inverse est vrai aussi.
+
+### Étape 9 : tests (`tests/`)
+- `conftest.py` : fixture qui entraîne un petit modèle sur un échantillon (rapide) ou charge les artefacts, plus un `TestClient` FastAPI.
+- `test_data.py` : schéma, pas de fuite train/test, cible binaire.
+- `test_explain.py` (**cohérence des explications**) :
+  - **additivité** : `base_value + sum(shap) ≈ logit(proba)` (tolérance 1e-3) ;
+  - forme : nombre de valeurs SHAP égal au nombre de features ;
+  - top 3 trié par |SHAP| décroissant, sans doublons, avec des noms de features valides ;
+  - déterminisme : même input, mêmes SHAP ;
+  - stabilité : une petite perturbation d'une feature numérique ne change pas radicalement le top 3 ;
+  - test de sens (monotonie attendue) : augmenter fortement `duration` ne doit pas faire baisser le SHAP de `duration`.
+- `test_api.py` : `/health` répond 200 ; `/predict` répond 200 avec une proba dans [0,1] et exactement 3 facteurs ; un input invalide renvoie 422.
+- `test_psi.py` : PSI(x, x) ≈ 0 ; PSI élevé pour deux distributions décalées ; pas de NaN avec des bins vides.
+
+### Étape 10 : CI GitHub Actions (`.github/workflows/ci.yml`)
+Déclenchée sur push et pull_request :
+1. `actions/checkout`, `actions/setup-python` (3.12), cache pip
+2. `pip install -r requirements.txt -r requirements-dev.txt`
+3. **Lint** : `ruff check .` et `ruff format --check .`
+4. **Entraînement rapide** : `python train.py --quick` (peu d'arbres, MLflow en local dans le runner)
+5. **Tests** : `pytest -v`
+6. **Validation des explications** : script `python -m src.validate_explanations` qui échoue si l'additivité est violée ou si l'importance globale est vide ou dégénérée (ex. une seule feature à plus de 90 % de l'importance)
+7. (optionnel) build de l'image Docker
+
+### Étape 11 : Docker
+- `Dockerfile` : `python:3.12-slim`, installation des requirements, copie de `src/`, `app.py` et des artefacts exportés du modèle ; `CMD uvicorn app:app --host 0.0.0.0 --port 8000`.
+- `docker-compose.yml` (optionnel) : service `mlflow` (UI sur 5000) et service `api` (8000).
+- Vérifier : `docker build -t credit-xai .` puis `docker run -p 8000:8000 credit-xai`.
+
+### Étape 12 (bonus) : XAI + GenAI
+- `src/genai.py` : construire un prompt à partir de la proba et du top 3 SHAP, puis demander à un LLM (API ou modèle local via Ollama) une explication compréhensible pour un conseiller bancaire ou un client.
+- Garde-fous : le LLM ne reformule **que** les facteurs SHAP fournis, sans inventer de cause ; fallback sur un template texte si aucune clé API n'est présente (la CI ne dépend donc pas du LLM).
+- Discuter dans le rapport : risques d'hallucination, fidélité de l'explication, aspects réglementaires (droit à l'explication, RGPD art. 22, loi 09-08 au Maroc).
+
+### Étape 13 : README
+- Présentation, schéma d'architecture.
+- **Démarrage en 3 commandes** :
+  ```bash
+  pip install -r requirements.txt
+  python train.py
+  uvicorn app:app --reload
+  ```
+  (ou `make setup && make train && make serve`)
+- Description de l'API : endpoints, exemple `curl` et réponse JSON.
+- Monitoring : comment lancer `simulate_drift.py` et `run_monitoring.py`.
+- **Captures d'écran** : UI MLflow (run, artefacts SHAP, Registry), Swagger `/docs`, plot SHAP summary, rapport Evidently, CI verte.
+
+### Étape 14 : rapport
+1. Contexte et objectifs (les trois piliers de l'XAI)
+2. Données et préprocessing (choix d'encodage et impact sur SHAP)
+3. Modèle et performances (AUC, coût métier, choix du seuil)
+4. **Explication globale** : top features, interprétation métier (ex. statut du compte courant, durée, historique de crédit), dependence plots
+5. **Explication locale** : 2 cas détaillés (waterfall), lecture de la décision
+6. Intégration MLOps : ce qui est logué dans MLflow, versioning modèle et explainer, Registry, API
+7. **Monitoring de dérive** : méthode PSI, résultats avec et sans dérive, rapport Evidently, discussion
+8. Bonus GenAI
+9. Décisions de conception et limites (SHAP en log-odds vs probabilité, corrélations entre features, taille du dataset, biais / équité, ex. `personal_status` et âge)
+10. Références (Molnar, Lundberg & Lee 2017, doc mlflow.shap, etc.)
+
+### Étape 15 : préparation de la démo
+Scénario de 5 à 10 minutes :
+1. `python train.py`, puis montrer le run dans l'UI MLflow (SHAP, explainer, Registry)
+2. Lancer l'API, faire un `/predict` dans Swagger et commenter le top 3
+3. `simulate_drift.py`, puis `run_monitoring.py` : montrer le PSI et le rapport Evidently, déclencher l'alerte
+4. Montrer la CI verte sur GitHub
+5. (bonus) explication GenAI
+
+---
+
+## 4. Planning indicatif
+
+| Jour / séance | Étapes |
+|---|---|
+| 1 | 1 à 3 : setup, données, EDA, préprocessing |
+| 2 | 4 et 5 : train.py, SHAP, MLflow, Registry |
+| 3 | 6 et 7 : notebook SHAP, API FastAPI |
+| 4 | 8 : monitoring PSI et Evidently |
+| 5 | 9 à 11 : tests, CI, Docker |
+| 6 | 12 à 15 : GenAI (bonus), README, rapport, démo |
+
+---
+
+## 5. Correspondance avec la grille d'évaluation
+
+| Critère | Où c'est couvert |
+|---|---|
+| Fonctionnalités XAI (25 %) | Étapes 4 à 7 : SHAP global (summary/bar), local (waterfall + API top 3), `/explain/global` |
+| Intégration MLOps (35 %) | Étapes 4, 7 et 8 : `mlflow.shap.log_explanation`, `log_explainer`, Registry et alias, référence SHAP en artefact, logs de prédictions, PSI sur les SHAP, Evidently, métriques de monitoring dans MLflow |
+| Qualité code et dépôt (20 %) | Étapes 1, 9, 10 et 11 : structure `src/`, ruff, pytest, CI, Docker |
+| Rapport et démo (20 %) | Étapes 6, 13, 14 et 15 |
