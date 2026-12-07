@@ -135,31 +135,11 @@ Le cœur du critère « Intégration MLOps » (35 %).
 - Ces figures alimentent directement le rapport.
 
 ### Étape 7 : `app.py` (API FastAPI)
-- Au démarrage (`lifespan`), charger depuis MLflow : `models:/credit-risk-xgb@champion`, plus l'explainer (artefact du même run) et les `feature_names`. Prévoir un fallback sur des fichiers locaux exportés (`artifacts/`) pour Docker et la CI.
-- Schéma Pydantic `CreditApplication` : un champ par feature, types et valeurs autorisées (Literal/Enum pour les catégorielles), et un exemple dans la doc OpenAPI.
-- Endpoints :
-  - `GET /health` : statut et version du modèle chargé
-  - `POST /predict` : réponse
-    ```json
-    {
-      "default_probability": 0.72,
-      "prediction": "bad",
-      "threshold": 0.5,
-      "model_version": "3",
-      "base_value": -0.85,
-      "top_factors": [
-        {"feature": "checking_status", "value": "<0", "shap_value": 0.61, "effect": "increases_risk"},
-        {"feature": "duration", "value": 48, "shap_value": 0.44, "effect": "increases_risk"},
-        {"feature": "savings_status", "value": "<100", "shap_value": 0.21, "effect": "increases_risk"}
-      ]
-    }
-    ```
-  - `POST /predict/batch` (optionnel)
-  - `GET /explain/global` : importance globale (lue depuis `global_importance.json`)
-  - (bonus) `POST /predict/explain-text` : explication en langage naturel (GenAI)
-- **Journaliser chaque prédiction** (inputs, proba, valeurs SHAP complètes) dans `monitoring/logs/predictions.jsonl` (ou SQLite). Ce sont les données « production » du monitoring.
-
-**Critère de fin :** `uvicorn app:app` puis `/docs` dans le navigateur ; `/predict` renvoie la prédiction et le top 3 SHAP.
+- Au démarrage (`lifespan`), l'API charge `models:/credit-risk-xgb@champion` (pyfunc avec explainer) et l'importance globale du même run. Elle se rabat sur `artifacts/` si MLflow est indisponible (`MODEL_SOURCE=auto|mlflow|local`). Si aucun modèle n'est disponible, elle démarre en mode dégradé (`/health` = unavailable, `/predict` = 503).
+- `src/schemas.py` : `CreditApplication` avec des bornes sur les numériques, des `Literal` pour les modalités (visibles dans Swagger, et vérifiées par un test contre le schéma du modèle), `extra="forbid"` et un exemple OpenAPI.
+- Endpoints : `POST /predict?top_k=3`, `POST /predict/batch`, `GET /explain/global`, `GET /health`, `GET /model/info`, et un en-tête `X-Process-Time-ms` (environ 30 ms par prédiction expliquée).
+- **Journalisation** (`src/prediction_log.py`) : chaque prédiction (entrées, probabilité, **20 valeurs SHAP**, version du modèle, request_id) est ajoutée à `monitoring/logs/predictions.jsonl`, qui alimente le monitoring.
+- `tests/test_api.py` : 22 tests (santé, cohérence du top 3, égalité avec le modèle, validation 422, batch, global, journalisation, mode dégradé).
 
 ### Étape 8 : monitoring de la dérive des explications (`monitoring/`)
 - `psi.py` :
