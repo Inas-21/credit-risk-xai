@@ -1,0 +1,4 @@
+# Pour exécuter les notebooks (non nécessaire à la CI ni à l'API)
+jupyter==1.1.1
+ipykernel==7.4.0
+nbconvert==7.17.2
