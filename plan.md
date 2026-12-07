@@ -108,21 +108,18 @@ credit-risk-xai/
 ### Étape 4 : `train.py` (entraînement, SHAP et MLflow)
 Le cœur du critère « Intégration MLOps » (35 %).
 
-1. Charger les données et préprocesser.
-2. Entraîner XGBoost (`scale_pos_weight` pour le déséquilibre). Petite recherche d'hyperparamètres (grille ou Optuna), chaque essai étant un run MLflow enfant (optionnel).
-3. Évaluer : ROC-AUC, F1, précision, rappel, matrice de confusion, **coût métier** (un faux négatif coûte 5 fois plus qu'un faux positif, comme dans la doc German Credit) ; choix du seuil.
-4. Calculer SHAP sur le jeu test avec `shap.TreeExplainer(model)`.
+1. Charger les données et préprocesser (`CreditPreprocessor`).
+2. Recherche sur grille (24 combinaisons) en validation croisée 5 plis, chaque essai étant un run MLflow enfant. **Pas de `scale_pos_weight`** : il fausserait les probabilités renvoyées par l'API ; c'est le seuil qui gère le déséquilibre.
+3. Seuil de décision qui minimise le **coût métier** (un faux négatif coûte 5 fois plus qu'un faux positif, comme dans la doc German Credit), calculé sur les prédictions out-of-fold du train (pas de fuite vers le test). Évaluation sur le test : ROC-AUC, PR-AUC, Brier, F1, précision, rappel, coût.
+4. SHAP sur le jeu test avec `shap.TreeExplainer`, et vérification de l'additivité (le run échoue si l'écart dépasse 1e-3).
 5. **Logger dans MLflow** (un run) :
-   - `mlflow.log_params`, `mlflow.log_metrics`
-   - `mlflow.xgboost.log_model(model, "model", signature=..., input_example=...)`
-   - `mlflow.shap.log_explanation(model.predict_proba..., X_sample)` : explication globale native
-   - `mlflow.shap.log_explainer(explainer, "explainer")` : **explainer consigné avec le modèle**
-   - Artefacts : `shap_summary.png` (beeswarm), `shap_bar.png` (importance moyenne |SHAP|), `shap_waterfall_example.png` (un client), `confusion_matrix.png`
-   - `shap_values_reference.parquet` : **distribution SHAP de référence**, utilisée par le monitoring
-   - `global_importance.json` : top features et mean |SHAP|
-   - `feature_schema.json`, seuil de décision
-6. Enregistrer dans le **Model Registry** (`mlflow.register_model`) et poser l'alias `champion` sur la meilleure version.
-7. Arguments CLI (`--n-estimators`, `--max-depth`, `--model-type xgb|lgbm`) pour pouvoir lancer plusieurs runs et les comparer dans l'UI MLflow.
+   - paramètres, métriques, jeux de données (`mlflow.log_input`), tag du commit git ;
+   - **modèle pyfunc `CreditRiskModel`** (`src/model.py`) = préprocesseur + XGBoost + **explainer SHAP** + seuil, avec une signature sur données brutes. Décisions : `mlflow.xgboost` casse la signature avec les catégories natives, et `mlflow.shap.load_explainer` ne recharge pas un TreeExplainer avec shap 0.54. L'explainer est donc embarqué (cloudpickle) **dans** l'artefact du modèle ;
+   - `mlflow.shap.log_explanation` : explication globale native (KernelSHAP, sur les codes catégoriels), qui sert de point de comparaison avec TreeSHAP ;
+   - `explanations/` : `shap_summary.png`, `shap_bar.png`, waterfalls (client à risque, client sûr), `global_importance.{json,csv}`, `shap_values_reference.parquet` (**référence du monitoring**) ;
+   - `evaluation/` : ROC, matrice de confusion, courbe coût / seuil.
+6. **Model Registry** : nouvelle version à chaque run ; l'alias `champion` est posé si la **cv_auc** est au moins égale à celle du champion. Le test (200 lignes) est trop bruité pour décider : un modèle à arbres profonds avait une meilleure test_auc mais une cv_auc bien plus faible. Le champion est exporté dans `artifacts/` (fallback sans MLflow pour Docker et la CI).
+7. CLI : `--quick` (CI), `--no-tune`, `--n-estimators`, `--max-depth`, `--learning-rate`, `--min-child-weight`, `--no-register`, `--force-promote`, `--run-name`.
 
 **Critère de fin :** `python train.py` crée un run visible dans `mlflow ui` avec le modèle, l'explainer, les plots SHAP et la version enregistrée dans le Registry.
 

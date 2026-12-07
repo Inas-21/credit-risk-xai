@@ -10,3 +10,4 @@ pydantic==2.14.4
 evidently==0.7.23
 matplotlib==3.11.2
 pyarrow==26.0.1
+cloudpickle==3.1.3

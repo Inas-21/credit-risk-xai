@@ -61,6 +61,7 @@ FEATURE_SCHEMA_FILE = ARTIFACTS_DIR / "feature_schema.json"
 # MLflow
 _DEFAULT_TRACKING_URI = f"sqlite:///{(ROOT_DIR / 'mlflow.db').as_posix()}"
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", _DEFAULT_TRACKING_URI)
+MLFLOW_ARTIFACT_LOCATION = (ROOT_DIR / "mlruns").as_uri()  # chemin absolu, indépendant du cwd
 EXPERIMENT_NAME = "credit-risk-xai"
 MODEL_NAME = "credit-risk-xgb"
 MODEL_ALIAS = "champion"
