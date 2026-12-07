@@ -188,17 +188,8 @@ Déclenchée sur push vers `main`, sur pull request et manuellement :
 - Discuter dans le rapport : risques d'hallucination, fidélité de l'explication, aspects réglementaires (droit à l'explication, RGPD art. 22, loi 09-08 au Maroc).
 
 ### Étape 13 : README
-- Présentation, schéma d'architecture.
-- **Démarrage en 3 commandes** :
-  ```bash
-  pip install -r requirements.txt
-  python train.py
-  uvicorn app:app --reload
-  ```
-  (ou `make setup && make train && make serve`)
-- Description de l'API : endpoints, exemple `curl` et réponse JSON.
-- Monitoring : comment lancer `simulate_drift.py` et `run_monitoring.py`.
-- **Captures d'écran** : UI MLflow (run, artefacts SHAP, Registry), Swagger `/docs`, plot SHAP summary, rapport Evidently, CI verte.
+- Réécrit en version finale, pour le correcteur et pour toute personne qui clone le dépôt : les trois piliers de l'XAI, **démarrage en 3 commandes** (`pip install`, `python train.py`, `uvicorn app:app`), schéma d'architecture (Mermaid), résultats (performance, explication globale et locale, MLflow, Registry, monitoring, CI), API (endpoints, exemple `curl` et JSON), MLflow, monitoring, Docker, CI, structure du dépôt, tableau des décisions de conception, références.
+- **Captures d'écran** (`docs/screenshots/`) générées automatiquement avec Playwright et Chrome headless : runs MLflow, artefacts SHAP dans MLflow, Model Registry, réponse `/predict` dans Swagger, rapport Evidently sur les SHAP, CI GitHub Actions. Le panneau « MLflow Assistant » est fermé et les chemins locaux sont masqués.
 
 ### Étape 14 : rapport
 1. Contexte et objectifs (les trois piliers de l'XAI)
