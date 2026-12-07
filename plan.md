@@ -142,19 +142,15 @@ Le cœur du critère « Intégration MLOps » (35 %).
 - `tests/test_api.py` : 22 tests (santé, cohérence du top 3, égalité avec le modèle, validation 422, batch, global, journalisation, mode dégradé).
 
 ### Étape 8 : monitoring de la dérive des explications (`monitoring/`)
-- `psi.py` :
-  - `psi(reference, current, bins=10)` : bins par quantiles de la référence, epsilon pour éviter log(0).
-  - Seuils classiques : PSI < 0,1 stable ; 0,1 à 0,25 dérive modérée ; > 0,25 dérive forte.
-  - Appliqué à **(a)** chaque feature d'entrée, **(b)** chaque colonne de valeurs SHAP, **(c)** le classement global d'importance (ex. corrélation de Spearman entre le top-k de référence et le top-k actuel).
-- `simulate_drift.py` : construit un lot « production » dérivé (ex. `credit_amount` × 1,5, plus de `checking_status = "<0"`, durées plus longues), l'envoie à l'API (ou calcule les SHAP directement) et écrit les logs.
-- `run_monitoring.py` :
-  - charge les SHAP de référence (artefact MLflow) et les SHAP de production (logs) ;
-  - calcule les PSI et sort `psi_report.json` plus un graphique (barres PSI par feature, avec les seuils) ;
-  - génère un **rapport Evidently** (`DataDriftPreset`) sur les features ET sur un DataFrame des valeurs SHAP, sauvegardé en `monitoring/reports/evidently_shap_drift.html` ;
-  - logge les PSI comme métriques dans un run MLflow « monitoring » (traçabilité) ;
-  - alerte (code de sortie non nul ou message) si un PSI SHAP dépasse 0,25.
-- Montrer dans le rapport les deux scénarios : **sans dérive** (lot tiré de la même distribution, PSI faibles) et **avec dérive** (PSI élevés sur les variables modifiées).
-- Point intéressant à commenter : une dérive des données n'entraîne pas toujours une dérive des explications, et l'inverse est vrai aussi.
+- `psi.py` : PSI numérique (bins = quantiles de la référence, bornes ouvertes), PSI catégoriel, détection automatique des variables discrètes, seuils 0,10 / 0,25, `importance_shift` (Spearman des classements, recouvrement du top 5, variation des parts d'importance).
+- `simulate_drift.py` : envoie le lot « production » (200 clients) à l'API (en mémoire, ou en HTTP avec `--url`) selon trois scénarios : `none`, `economic_shock` (variables importantes) et `irrelevant` (variables négligeables).
+- `run_monitoring.py` : référence = SHAP du run MLflow du champion (repli sur `artifacts/`) ; production = journal de l'API. Il calcule le PSI des données, le PSI des SHAP, le PSI des prédictions et la stabilité de l'importance, puis produit les PNG, `psi_report.json`, deux rapports Evidently (features et SHAP) et un run MLflow dans l'expérience `credit-risk-xai-monitoring`. Code de sortie 1 en cas d'alerte.
+- **Décisions** :
+  - Evidently utilise la méthode PSI, car ses tests du chi-deux par défaut signalaient 6 colonnes sans aucune dérive (modalités rares sur 200 lignes) ;
+  - seuil d'alerte à 0,25, car le PSI de bruit atteint environ 0,1 à 0,2 avec n = 200 ;
+  - **critère de matérialité** : alerte SHAP seulement si la variable pèse au moins 2 % de l'importance. Le PSI est insensible à l'échelle, et les SHAP quasi nuls des variables négligeables font exploser le PSI.
+- **Résultats** : `none` = aucune alerte ; `economic_shock` = 9 alertes SHAP, PSI des prédictions 0,85 ; `irrelevant` = 5 dérives de données ignorées, mais une **dérive des explications sans dérive des données** sur `installment_commitment` (interactions).
+- `tests/test_psi.py` : 22 tests (propriétés du PSI, scénarios valides pour l'API, pipeline de bout en bout API, journal, monitoring).
 
 ### Étape 9 : tests (`tests/`)
 - `conftest.py` : fixture qui entraîne un petit modèle sur un échantillon (rapide) ou charge les artefacts, plus un `TestClient` FastAPI.

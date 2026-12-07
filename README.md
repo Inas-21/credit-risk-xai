@@ -74,3 +74,30 @@ curl -X POST localhost:8000/predict -H "Content-Type: application/json" -d '{
 ```
 
 Les valeurs SHAP sont en log-odds : `base_value + somme de toutes les contributions = logit(P(défaut))`. Chaque prédiction, avec ses 20 valeurs SHAP, est ajoutée à `monitoring/logs/predictions.jsonl` pour le monitoring de dérive.
+
+## Monitoring de la dérive des explications
+
+```bash
+python -m monitoring.simulate_drift --scenario economic_shock     # trafic simulé -> API -> journal
+python -m monitoring.run_monitoring --log monitoring/logs/production_economic_shock.jsonl
+```
+
+Le monitoring compare la production (journal de l'API, avec les 20 valeurs SHAP de chaque prédiction) à la référence enregistrée dans MLflow lors de l'entraînement :
+
+- **PSI des données** pour chaque variable ;
+- **PSI des valeurs SHAP** pour chaque variable (dérive des explications) ;
+- **PSI des probabilités prédites** ;
+- **stabilité de l'importance globale** (Spearman, recouvrement du top 5) ;
+- **rapports Evidently** (méthode PSI) sur les features et sur les valeurs SHAP.
+
+Une alerte est levée (code de sortie 1) si une variable pesant au moins 2 % de l'importance a un PSI SHAP ≥ 0,25, si le PSI des prédictions est ≥ 0,25, ou si le top 5 change. Les métriques et rapports sont enregistrés dans l'expérience MLflow `credit-risk-xai-monitoring`.
+
+| Scénario | Données en dérive | Alertes SHAP | PSI prédictions | Résultat |
+|---|---|---|---|---|
+| `none` : même population | 0 | 0 | 0,15 | aucune alerte |
+| `economic_shock` : crise sur des variables importantes | 4 | 9 | 0,85 | **alerte** |
+| `irrelevant` : dérive sur des variables négligeables | 5 | 1* | 0,14 | dérive des données ignorée à juste titre |
+
+\* `installment_commitment` : ses données sont stables (PSI 0,007), mais ses contributions SHAP changent (PSI 0,33) à cause des interactions avec les variables modifiées. C'est une dérive des explications qu'un monitoring des données seul ne peut pas détecter.
+
+Exemples de rapports : [monitoring/reports/](monitoring/reports/).

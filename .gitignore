@@ -38,3 +38,7 @@ Thumbs.db
 
 # Énoncé du projet (non versionné)
 *.pdf
+
+# Rapports Evidently (~5 Mo chacun) : seul l'exemple "economic_shock" est versionné
+monitoring/reports/*/evidently_*.html
+!monitoring/reports/economic_shock/evidently_*.html

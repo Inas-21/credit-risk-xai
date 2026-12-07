@@ -18,4 +18,5 @@ addopts = "-ra"
 filterwarnings = [
     "ignore::DeprecationWarning:starlette.*",
     "ignore:Using `httpx` with `starlette.testclient`",
+    "ignore:.*noload.*",
 ]
