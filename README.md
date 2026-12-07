@@ -75,7 +75,7 @@ Le seuil est bas parce qu'il minimise un coût métier asymétrique : accorder u
 
 ### Explication globale
 
-<img src="rapport/figures/shap_beeswarm.png" width="620" alt="SHAP beeswarm">
+<img src="docs/figures/shap_beeswarm.png" width="620" alt="SHAP beeswarm">
 
 `checking_status` domine (22 % de l'importance) : un compte courant négatif augmente fortement le risque. Viennent ensuite la durée du crédit, l'épargne, l'ancienneté dans l'emploi et les autres crédits en cours. TreeSHAP et KernelSHAP (agnostique au modèle) concordent : corrélation de Spearman de 0,98 entre leurs classements. Analyse complète : [notebooks/02_shap_analysis.ipynb](notebooks/02_shap_analysis.ipynb).
 
@@ -84,7 +84,7 @@ Le seuil est bas parce qu'il minimise un coût métier asymétrique : accorder u
 <table>
 <tr>
 <td><img src="docs/screenshots/swagger_predict.png" width="470" alt="Réponse /predict dans Swagger"></td>
-<td><img src="rapport/figures/shap_waterfall_high_risk.png" width="430" alt="Waterfall SHAP d'un client à risque"></td>
+<td><img src="docs/figures/shap_waterfall_high_risk.png" width="430" alt="Waterfall SHAP d'un client à risque"></td>
 </tr>
 <tr>
 <td align="center"><code>POST /predict</code> : probabilité, décision et top 3 SHAP</td>
@@ -267,7 +267,6 @@ Image `python:3.12-slim` d'environ 1,4 Go, avec des dépendances minimales ([req
 │   ├── 01_eda.ipynb             analyse exploratoire
 │   └── 02_shap_analysis.ipynb   analyse SHAP globale et locale
 ├── tests/                       77 tests pytest
-├── rapport/                     rapport et figures
 ├── Dockerfile, docker-compose.yml
 └── .github/workflows/ci.yml
 ```

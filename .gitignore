@@ -36,9 +36,10 @@ monitoring/logs/*
 .DS_Store
 Thumbs.db
 
-# Énoncé du projet (non versionné) ; le rapport final est versionné
+# Documents locaux non versionnés : énoncé, plan de travail, rapport
 *.pdf
-!rapport/rapport.pdf
+plan.md
+rapport/
 
 # Rapports Evidently (~5 Mo chacun) : seul l'exemple "economic_shock" est versionné
 monitoring/reports/*/evidently_*.html
