@@ -36,8 +36,9 @@ monitoring/logs/*
 .DS_Store
 Thumbs.db
 
-# Documents locaux non versionnés : énoncé, plan de travail, rapport
+# Documents locaux non versionnés (énoncé, plan de travail) ; seul le rapport final est versionné
 *.pdf
+!/rapport.pdf
 plan.md
 rapport/
 

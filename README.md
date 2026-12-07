@@ -267,6 +267,7 @@ Image `python:3.12-slim` d'environ 1,4 Go, avec des dépendances minimales ([req
 │   ├── 01_eda.ipynb             analyse exploratoire
 │   └── 02_shap_analysis.ipynb   analyse SHAP globale et locale
 ├── tests/                       77 tests pytest
+├── rapport.pdf                 rapport du projet (20 pages)
 ├── Dockerfile, docker-compose.yml
 └── .github/workflows/ci.yml
 ```
