@@ -55,6 +55,9 @@ CATEGORICAL_FEATURES = [
 ]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
+# Schéma des features (ordre + modalités), produit par src.features.CreditPreprocessor
+FEATURE_SCHEMA_FILE = ARTIFACTS_DIR / "feature_schema.json"
+
 # MLflow
 _DEFAULT_TRACKING_URI = f"sqlite:///{(ROOT_DIR / 'mlflow.db').as_posix()}"
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", _DEFAULT_TRACKING_URI)

@@ -100,9 +100,10 @@ credit-risk-xai/
 **Critère de fin :** `python -m src.data` produit les CSV dans `data/processed/`.
 
 ### Étape 3 : préprocessing
-- `src/features.py` : variables catégorielles → encodage (OneHot, ou type `category` natif XGBoost pour garder des noms de features lisibles dans SHAP) ; variables numériques laissées brutes (pas besoin de scaling pour les arbres).
-- Décision à documenter dans le rapport : le **one-hot** éclate une variable en plusieurs colonnes SHAP. Solution : agréger les valeurs SHAP par variable d'origine (somme), ou utiliser l'encodage catégoriel natif.
-- Sauvegarder la liste ordonnée des features (`feature_names.json`). Elle sert à l'API et aux tests.
+- `src/features.py` : `CreditPreprocessor` (transformer scikit-learn). Variables catégorielles en type `category` **natif XGBoost**, variables numériques laissées brutes (pas besoin de scaling pour les arbres).
+- **Décision (validée par un test)** : pas de one-hot, qui éclaterait une variable en plusieurs colonnes SHAP. Avec les catégories natives, SHAP TreeExplainer renvoie **une valeur par variable d'origine** (20), avec une additivité exacte. À justifier dans le rapport.
+- Les modalités sont figées sur le jeu train et sauvegardées dans `artifacts/feature_schema.json` (ordre des features et modalités autorisées). Ce schéma sert à l'API (validation), au monitoring et aux tests. Une modalité inconnue lève une erreur (mode strict) ou devient NaN (mode souple).
+- Tests : `tests/test_data.py`, `tests/test_features.py`.
 
 ### Étape 4 : `train.py` (entraînement, SHAP et MLflow)
 Le cœur du critère « Intégration MLOps » (35 %).
@@ -119,7 +120,7 @@ Le cœur du critère « Intégration MLOps » (35 %).
    - Artefacts : `shap_summary.png` (beeswarm), `shap_bar.png` (importance moyenne |SHAP|), `shap_waterfall_example.png` (un client), `confusion_matrix.png`
    - `shap_values_reference.parquet` : **distribution SHAP de référence**, utilisée par le monitoring
    - `global_importance.json` : top features et mean |SHAP|
-   - `feature_names.json`, seuil de décision
+   - `feature_schema.json`, seuil de décision
 6. Enregistrer dans le **Model Registry** (`mlflow.register_model`) et poser l'alias `champion` sur la meilleure version.
 7. Arguments CLI (`--n-estimators`, `--max-depth`, `--model-type xgb|lgbm`) pour pouvoir lancer plusieurs runs et les comparer dans l'UI MLflow.
 
