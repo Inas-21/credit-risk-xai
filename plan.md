@@ -93,8 +93,8 @@ credit-risk-xai/
 - `src/data.py` :
   - `load_raw()` : télécharge German Credit (`sklearn.datasets.fetch_openml("credit-g", version=1)`) et met le résultat en cache dans `data/raw/`.
   - Cible : `class` vaut `bad` → 1 (défaut), `good` → 0.
-  - `split()` : train/test stratifié (80/20, seed fixe).
-  - Créer aussi un **jeu de référence** (= test) et un **jeu « production »**, utilisé plus tard pour simuler la dérive.
+  - `split()` : découpe stratifiée train / test / production (60/20/20, seed fixe).
+  - Le **jeu de référence** (= test) et le **jeu « production »** (jamais vu à l'entraînement) servent à simuler la dérive à l'étape 8.
 - `notebooks/01_eda.ipynb` : distributions, déséquilibre des classes (70/30), corrélations, valeurs manquantes.
 
 **Critère de fin :** `python -m src.data` produit les CSV dans `data/processed/`.

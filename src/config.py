@@ -5,7 +5,8 @@ from pathlib import Path
 
 # Reproductibilité
 RANDOM_STATE = 42
-TEST_SIZE = 0.2
+TEST_SIZE = 0.2  # jeu de test = jeu de référence du monitoring
+PRODUCTION_SIZE = 0.2  # lot mis de côté pour simuler le trafic de production
 
 # Chemins
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -21,7 +22,38 @@ PREDICTIONS_LOG = LOGS_DIR / "predictions.jsonl"
 # Dataset
 DATASET_NAME = "credit-g"  # German Credit sur OpenML
 DATASET_VERSION = 1
+RAW_TARGET = "class"  # colonne d'origine : "good" / "bad"
 TARGET = "default"  # 1 = mauvais payeur ("bad"), 0 = bon payeur ("good")
+RAW_FILE = RAW_DIR / "credit-g.csv"
+TRAIN_FILE = PROCESSED_DIR / "train.csv"
+TEST_FILE = PROCESSED_DIR / "test.csv"
+PRODUCTION_FILE = PROCESSED_DIR / "production.csv"
+
+NUMERIC_FEATURES = [
+    "duration",
+    "credit_amount",
+    "installment_commitment",
+    "residence_since",
+    "age",
+    "existing_credits",
+    "num_dependents",
+]
+CATEGORICAL_FEATURES = [
+    "checking_status",
+    "credit_history",
+    "purpose",
+    "savings_status",
+    "employment",
+    "personal_status",
+    "other_parties",
+    "property_magnitude",
+    "other_payment_plans",
+    "housing",
+    "job",
+    "own_telephone",
+    "foreign_worker",
+]
+FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 # MLflow
 _DEFAULT_TRACKING_URI = f"sqlite:///{(ROOT_DIR / 'mlflow.db').as_posix()}"
