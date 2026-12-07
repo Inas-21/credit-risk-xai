@@ -203,6 +203,11 @@ Déclenchée sur push vers `main`, sur pull request et manuellement :
 9. Décisions de conception et limites (SHAP en log-odds vs probabilité, corrélations entre features, taille du dataset, biais / équité, ex. `personal_status` et âge)
 10. Références (Molnar, Lundberg & Lee 2017, doc mlflow.shap, etc.)
 
+**Réalisé** : `rapport/rapport.pdf` (20 pages A4, noir et blanc avec accent bleu), généré depuis `rapport/rapport.html` avec Chrome headless.
+- Page de garde (ENSAM Rabat, filière INDIA, module MLOps et Cloud Computing, réalisé par Inas Bentounsi et Zaineb Bahlouli, encadré par Pr. El Qadi), table des matières numérotée automatiquement.
+- 11 chapitres : introduction, données et EDA, architecture, modélisation (seuil par coût), explicabilité globale (biais de `credit_history`, TreeSHAP vs KernelSHAP), explicabilité locale (3 cas), intégration MLOps (pyfunc avec explainer, promotion sur cv_auc), monitoring (3 scénarios, dérive des explications sans dérive des données), tests/CI/Docker, équité/limites/GenAI, conclusion ; références et annexe de reproduction.
+- 17 figures issues des notebooks, de MLflow, du monitoring et des captures d'écran.
+
 ### Étape 15 : préparation de la démo
 Scénario de 5 à 10 minutes :
 1. `python train.py`, puis montrer le run dans l'UI MLflow (SHAP, explainer, Registry)

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Prédiction explicable du risque de défaut de crédit</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+  :root { --blue: #1F4E79; --light: #EAF0F6; --grey: #555; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Cambria, Georgia, serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; text-align: justify; hyphens: auto; }
+  h1, h2, h3, .cover, th, .caption, .toc, .box-title { font-family: Calibri, "Segoe UI", Arial, sans-serif; }
+  h1 { color: var(--blue); font-size: 19pt; margin: 0 0 10pt 0; padding-bottom: 4pt; border-bottom: 1.5pt solid var(--blue); margin-top: 22pt; break-after: avoid; }
+  h1.page, h1#s1 { break-before: page; margin-top: 0; }
+  h1 .num { margin-right: 6pt; }
+  h2 { color: var(--blue); font-size: 13.5pt; margin: 14pt 0 5pt 0; break-after: avoid; }
+  h3 { color: #111; font-size: 11.5pt; margin: 10pt 0 4pt 0; break-after: avoid; }
+  p { margin: 0 0 6pt 0; orphans: 3; widows: 3; }
+  ul, ol { margin: 2pt 0 7pt 0; padding-left: 18pt; }
+  li { margin-bottom: 2pt; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt; background: #F2F2F2; padding: 0 2pt; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; line-height: 1.35; background: #F5F5F5; border-left: 2.5pt solid var(--blue); padding: 6pt 9pt; margin: 4pt 0 8pt 0; white-space: pre-wrap; text-align: left; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 9pt 0; font-size: 9.6pt; break-inside: avoid; text-align: left; }
+  th { background: var(--blue); color: #fff; font-weight: 600; padding: 3.5pt 6pt; text-align: left; }
+  td { border-bottom: 0.6pt solid #BBB; padding: 3pt 6pt; vertical-align: top; }
+  tr:nth-child(even) td { background: #F6F6F6; }
+  td.r, th.r { text-align: right; }
+  figure { margin: 6pt 0 10pt 0; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 0.5pt solid #CCC; }
+  figure.noborder img { border: none; }
+  .caption { font-size: 9pt; color: var(--grey); margin-top: 3pt; text-align: center; }
+  .caption b { color: #111; }
+  .row { display: flex; gap: 10pt; align-items: flex-start; break-inside: avoid; }
+  .row figure { flex: 1; margin-top: 4pt; }
+  .box { border: 1pt solid var(--blue); background: var(--light); padding: 6pt 10pt; margin: 6pt 0 10pt 0; break-inside: avoid; }
+  .box-title { color: var(--blue); font-weight: 700; font-size: 10pt; margin-bottom: 2pt; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  .muted { color: var(--grey); }
+  .nobreak { break-inside: avoid; }
+
+  /* ---------- Page de garde ---------- */
+  .cover { height: 251mm; display: flex; flex-direction: column; text-align: center; }
+  .cover .inst { font-size: 13pt; line-height: 1.5; margin-top: 4mm; }
+  .cover .inst b { font-size: 14pt; }
+  .cover .rule { border-top: 2pt solid var(--blue); width: 60%; margin: 10mm auto; }
+  .cover .module { font-size: 12pt; color: var(--grey); letter-spacing: 0.5pt; text-transform: uppercase; }
+  .cover .type { font-size: 13pt; margin-top: 22mm; color: var(--grey); }
+  .cover h0 { display: block; font-size: 27pt; font-weight: 700; color: var(--blue); line-height: 1.2; margin: 5mm 8mm 0 8mm; }
+  .cover .subtitle { font-size: 13.5pt; margin: 6mm 14mm 0 14mm; line-height: 1.4; }
+  .cover .people { display: flex; justify-content: space-between; margin: auto 10mm 0 10mm; text-align: left; font-size: 12pt; }
+  .cover .people .label { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.6pt; color: var(--blue); font-weight: 700; margin-bottom: 2mm; }
+  .cover .people .right { text-align: right; }
+  .cover .year { margin-top: 14mm; font-size: 12pt; }
+  .cover .repo { font-size: 9.5pt; color: var(--grey); margin-top: 2mm; }
+
+  /* ---------- Sommaire ---------- */
+  .toc { font-size: 10pt; line-height: 1.22; margin-top: 0; }
+  .toc .l1 { display: flex; font-weight: 700; margin-top: 4pt; color: var(--blue); }
+  .toc .l2 { display: flex; margin: 0.5pt 0 0 16pt; }
+  .toc .t { white-space: nowrap; }
+  .toc .dots { flex: 1; border-bottom: 1pt dotted #888; margin: 0 4pt 4pt 4pt; }
+  .toc .p { min-width: 16pt; text-align: right; }
+
+  /* ---------- Schéma d'architecture ---------- */
+  .arch { display: flex; align-items: center; justify-content: space-between; margin: 8pt 0 4pt 0; font-family: Calibri, Arial, sans-serif; break-inside: avoid; }
+  .arch .node { border: 1.2pt solid var(--blue); background: #fff; padding: 5pt 4pt; width: 15.2%; text-align: center; font-size: 8.4pt; line-height: 1.25; min-height: 50pt; display: flex; flex-direction: column; justify-content: center; }
+  .arch .node b { color: var(--blue); font-size: 9pt; display: block; margin-bottom: 1pt; }
+  .arch .arrow { color: var(--blue); font-size: 13pt; }
+  .arch-sub { display: flex; justify-content: space-between; font-family: Calibri, Arial, sans-serif; font-size: 8.4pt; color: var(--grey); margin: 0 0 8pt 0; }
+  .arch-sub div { width: 32%; border-top: 1pt dashed var(--blue); padding-top: 3pt; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- =============================== PAGE DE GARDE =============================== -->
+<section class="cover">
+  <div class="inst">
+    <b>Université Mohammed V de Rabat</b><br>
+    École Nationale Supérieure d'Arts et Métiers (ENSAM), Rabat<br>
+    Filière INDIA · Semestre 5
+  </div>
+  <div class="rule"></div>
+  <div class="module">Module : MLOps et Cloud Computing</div>
+  <div class="type">Rapport de mini-projet</div>
+  <h0>Prédiction explicable du risque<br>de défaut de crédit</h0>
+  <div class="subtitle">Explicabilité globale, explicabilité locale et surveillance de la dérive des explications dans une chaîne MLOps : XGBoost, SHAP, MLflow, FastAPI et Evidently</div>
+  <div class="people">
+    <div>
+      <div class="label">Réalisé par</div>
+      Inas BENTOUNSI<br>Zaineb BAHLOULI
+    </div>
+    <div class="right">
+      <div class="label">Encadré par</div>
+      Pr. EL QADI
+    </div>
+  </div>
+  <div class="year">Année universitaire 2026 – 2027</div>
+  <div class="repo">Code source : github.com/Inas-21/credit-risk-xai</div>
+</section>
+
+<!-- =============================== SOMMAIRE =============================== -->
+<h1 class="page">Table des matières</h1>
+<div class="toc" id="toc"><!--TOC--></div>
+
+<!-- =============================== 1. INTRODUCTION =============================== -->
+<h1 id="s1"><span class="num">1</span>Introduction</h1>
+
+<h2 id="s1-1">1.1 Contexte</h2>
+<p>L'octroi de crédit est l'un des domaines où l'apprentissage automatique est le plus utilisé, et aussi l'un de ceux où il est le plus encadré. Une banque qui refuse un crédit doit pouvoir justifier sa décision, auprès du client comme du régulateur. Le RGPD (article 22) encadre les décisions automatisées, et la loi marocaine 09-08 protège les personnes physiques à l'égard du traitement de leurs données. Un modèle performant mais opaque ne suffit donc pas : il faut pouvoir <b>expliquer chaque décision</b> et vérifier dans le temps que ces explications restent cohérentes.</p>
+<p>L'explicabilité (XAI, <i>eXplainable Artificial Intelligence</i>) est souvent traitée comme une analyse ponctuelle, réalisée dans un notebook après l'entraînement. Ce projet adopte un autre point de vue : les explications sont un <b>produit du système</b>, au même titre que les prédictions. Elles sont versionnées avec le modèle, servies par l'API et surveillées en production.</p>
+
+<h2 id="s1-2">1.2 Objectifs</h2>
+<p>L'objectif est de construire un système de prédiction du risque de défaut de paiement sur données tabulaires qui couvre les trois piliers de l'XAI :</p>
+<ol>
+  <li><b>Explicabilité globale</b> : quelles variables pilotent le modèle, et dans quel sens ?</li>
+  <li><b>Explicabilité locale</b> : pourquoi ce client précis est-il jugé risqué ? L'API doit renvoyer, avec chaque prédiction, les trois principaux facteurs contributifs.</li>
+  <li><b>Surveillance de la dérive des explications</b> : la manière dont le modèle « raisonne » change-t-elle en production ?</li>
+</ol>
+<p>Ces trois capacités doivent être intégrées dans une chaîne MLOps complète : suivi des expériences et registre de modèles (MLflow), API de service (FastAPI), monitoring (PSI et Evidently), tests automatisés, intégration continue (GitHub Actions) et conteneurisation (Docker).</p>
+
+<h2 id="s1-3">1.3 Démarche et organisation du rapport</h2>
+<p>Nous avons procédé par étapes successives, chacune validée par des tests et versionnée dans le dépôt Git. Le chapitre 2 présente les données et leur analyse exploratoire, et le chapitre 3 l'architecture et les choix techniques. Le chapitre 4 décrit le préprocessing et la modélisation. Les chapitres 5 et 6 analysent les explications globales et locales. Le chapitre 7 détaille l'intégration MLOps et le chapitre 8 le monitoring de la dérive des explications. Le chapitre 9 couvre la qualité logicielle (tests, CI, Docker). Le chapitre 10 discute l'équité, les limites et les perspectives, dont la combinaison « XAI + GenAI ».</p>
+<div class="box">
+  <div class="box-title">Fil conducteur</div>
+  <p>Plusieurs choix de conception de ce rapport découlent de problèmes <b>constatés expérimentalement</b> : signature MLflow incompatible, rechargement de l'explainer impossible, promotion d'un mauvais modèle à cause du bruit, faux positifs d'Evidently, PSI qui explose sur des variables négligeables. Chaque fois, nous présentons le problème observé, sa cause et la solution retenue.</p>
+</div>
+
+<!-- =============================== 2. DONNÉES =============================== -->
+<h1 id="s2"><span class="num">2</span>Données et analyse exploratoire</h1>
+
+<h2 id="s2-1">2.1 Le German Credit Dataset</h2>
+<p>Nous utilisons le <b>German Credit Dataset</b> (UCI Statlog, disponible sur OpenML sous le nom <code>credit-g</code>). Il décrit 1 000 demandes de crédit par 20 variables : 7 numériques et 13 catégorielles. Nous l'avons préféré au jeu Home Credit Default Risk, bien plus volumineux, pour que l'entraînement complet tienne en environ une minute et puisse être rejoué à chaque exécution de l'intégration continue. La cible est binaire : <code>default = 1</code> pour un mauvais payeur (<i>bad</i>), 0 pour un bon payeur (<i>good</i>). Le jeu ne contient <b>aucune valeur manquante</b>.</p>
+<table>
+  <tr><th>Type</th><th>Variables</th></tr>
+  <tr><td>Numériques (7)</td><td><code>duration</code> (mois), <code>credit_amount</code>, <code>installment_commitment</code>, <code>residence_since</code>, <code>age</code>, <code>existing_credits</code>, <code>num_dependents</code></td></tr>
+  <tr><td>Catégorielles (13)</td><td><code>checking_status</code> (solde du compte courant), <code>credit_history</code>, <code>purpose</code>, <code>savings_status</code>, <code>employment</code>, <code>personal_status</code>, <code>other_parties</code>, <code>property_magnitude</code>, <code>other_payment_plans</code>, <code>housing</code>, <code>job</code>, <code>own_telephone</code>, <code>foreign_worker</code></td></tr>
+</table>
+
+<h2 id="s2-2">2.2 Découpage des données</h2>
+<p>Les données sont découpées de façon <b>stratifiée</b> en trois jeux. Chacun conserve exactement le taux de défaut global de 30 %.</p>
+<table>
+  <tr><th>Jeu</th><th class="r">Lignes</th><th>Rôle</th></tr>
+  <tr><td>Train</td><td class="r">600</td><td>Entraînement, recherche d'hyperparamètres en validation croisée, choix du seuil</td></tr>
+  <tr><td>Test</td><td class="r">200</td><td>Évaluation finale et <b>référence</b> du monitoring (distribution SHAP de référence)</td></tr>
+  <tr><td>Production</td><td class="r">200</td><td>Jamais vu à l'entraînement : sert à simuler le trafic de production et la dérive</td></tr>
+</table>
+<p>Le module <code>src/data.py</code> télécharge le jeu, le met en cache, encode la cible, valide le schéma (colonnes attendues, absence de valeurs manquantes, cible binaire) et produit les trois fichiers. Un test vérifie qu'aucune ligne n'est partagée entre deux jeux, pour exclure toute fuite de données.</p>
+
+<h2 id="s2-3">2.3 Principaux enseignements de l'EDA</h2>
+<p><b>Déséquilibre de la cible.</b> 70 % de bons payeurs, 30 % de mauvais. L'<i>accuracy</i> n'est donc pas pertinente. Nous suivons la ROC-AUC, la PR-AUC, le rappel sur les défauts et un <b>coût métier</b> asymétrique.</p>
+<p><b>Variables les plus liées au défaut.</b> Nous avons mesuré l'association univariée de chaque variable avec la cible : V de Cramér pour les catégorielles, corrélation point-bisériale pour les numériques (figure 1). <code>checking_status</code> domine nettement (V = 0,35). Un compte courant négatif (<code>&lt;0</code>) correspond à environ 49 % de défaut, contre 12 % pour les clients sans compte courant. Viennent ensuite <code>credit_history</code> (0,25), <code>duration</code> (0,21 : 24,9 mois en moyenne chez les mauvais payeurs contre 19,2 chez les bons), <code>savings_status</code> et <code>purpose</code>.</p>
+<div class="row">
+  <figure><img src="figures/eda_association.png" style="width: 92%"><div class="caption"><b>Figure 1.</b> Association univariée avec le défaut (bleu : |corrélation| numérique ; orange : V de Cramér).</div></figure>
+  <figure><img src="figures/eda_target.png" style="width: 70%"><div class="caption"><b>Figure 2.</b> Répartition de la cible : 700 bons payeurs, 300 mauvais.</div></figure>
+</div>
+<p><b>Un effet contre-intuitif.</b> La modalité <code>credit_history = critical/other existing credit</code> présente le taux de défaut le plus <i>bas</i> (environ 17 %). À l'inverse, <code>no credits/all paid</code> et <code>all paid</code> présentent les plus élevés (plus de 55 %). Il s'agit vraisemblablement d'un <b>biais de sélection</b> : parmi les clients à historique « critique », seuls les plus solides ont obtenu un crédit et figurent dans les données. Nous verrons au chapitre 5 que le modèle reproduit fidèlement ce biais.</p>
+<p><b>Autres points d'attention.</b></p>
+<ul>
+  <li><code>duration</code> et <code>credit_amount</code> sont corrélées (r ≈ 0,62). SHAP répartit le crédit de l'explication entre ces deux variables.</li>
+  <li><code>personal_status</code> (qui mélange sexe et statut marital), <code>age</code> et <code>foreign_worker</code> sont des attributs sensibles du point de vue de l'équité.</li>
+  <li>Certaines modalités sont rares (<code>purpose = retraining</code> : 9 cas), et leurs contributions SHAP seront peu fiables.</li>
+</ul>
+
+<!-- =============================== 3. ARCHITECTURE =============================== -->
+<h1 id="s3"><span class="num">3</span>Architecture et choix techniques</h1>
+
+<h2 id="s3-1">3.1 Vue d'ensemble</h2>
+<p>Le système suit l'architecture proposée dans l'énoncé. Nous l'avons complétée par une boucle de retour du monitoring vers MLflow.</p>
+<div class="arch">
+  <div class="node"><b>Données</b>German Credit<br>validation, découpage<br>60 / 20 / 20</div><div class="arrow">→</div>
+  <div class="node"><b>Entraînement</b>XGBoost<br>TreeSHAP<br>seuil par coût</div><div class="arrow">→</div>
+  <div class="node"><b>MLflow</b>Tracking<br>Model Registry<br>alias champion</div><div class="arrow">→</div>
+  <div class="node"><b>FastAPI</b>/predict<br>+ top-3 SHAP<br>journalisation</div><div class="arrow">→</div>
+  <div class="node"><b>Monitoring</b>PSI données<br>PSI SHAP<br>Evidently, alertes</div>
+</div>
+<div class="arch-sub">
+  <div>Explication globale :<br>importance SHAP, graphiques</div>
+  <div>Modèle + explainer + seuil<br>dans un seul artefact versionné</div>
+  <div>Explication locale par prédiction,<br>référence SHAP depuis MLflow</div>
+</div>
+
+<p>Trois principes guident cette architecture :</p>
+<ul>
+  <li><b>Une seule unité versionnée.</b> Chaque version du Model Registry contient le préprocesseur, le modèle XGBoost, l'<b>explainer SHAP</b> et le seuil de décision. L'explication servie correspond donc toujours exactement au modèle servi.</li>
+  <li><b>La référence voyage avec le modèle.</b> La distribution des valeurs SHAP sur le jeu de test est un artefact du run MLflow. Le monitoring compare la production à la référence du modèle effectivement déployé.</li>
+  <li><b>Une seule source de vérité pour les explications.</b> Le même module <code>src/explain.py</code> est utilisé par l'entraînement, le modèle servi, l'API, le monitoring, la CI et les tests.</li>
+</ul>
+
+<h2 id="s3-2">3.2 Choix technologiques</h2>
+<table>
+  <tr><th style="width:18%">Composant</th><th style="width:24%">Choix</th><th>Justification</th></tr>
+  <tr><td>Modèle</td><td>XGBoost 3.4</td><td>État de l'art sur données tabulaires ; gestion native des catégories ; SHAP TreeExplainer exact et rapide (temps polynomial)</td></tr>
+  <tr><td>Explicabilité</td><td>SHAP 0.54 (TreeExplainer)</td><td>Fondement théorique (valeurs de Shapley), additivité exacte, explications locales agrégeables en explication globale</td></tr>
+  <tr><td>Suivi et registre</td><td>MLflow 3.18 (SQLite)</td><td>Tracking, Model Registry avec alias, module <code>mlflow.shap</code>, modèles pyfunc personnalisés</td></tr>
+  <tr><td>API</td><td>FastAPI + Pydantic</td><td>Validation déclarative des entrées, documentation OpenAPI générée automatiquement, performances</td></tr>
+  <tr><td>Monitoring</td><td>PSI maison + Evidently 0.7</td><td>Le PSI est le standard du scoring crédit ; Evidently fournit des rapports HTML lisibles</td></tr>
+  <tr><td>Qualité</td><td>pytest, ruff, GitHub Actions</td><td>77 tests, lint, pipeline CI qui rejoue tout le cycle à chaque push</td></tr>
+  <tr><td>Déploiement</td><td>Docker</td><td>Image reproductible de l'API, indépendante de MLflow</td></tr>
+</table>
+
+<h2 id="s3-3">3.3 Organisation du dépôt</h2>
+<pre>train.py                    entraînement + SHAP + MLflow + Registry
+app.py                      API FastAPI
+src/   config · data · features · model · explain · validate_explanations
+       schemas · prediction_log · plots
+monitoring/  psi.py · simulate_drift.py · run_monitoring.py · reports/
+notebooks/   01_eda.ipynb · 02_shap_analysis.ipynb
+tests/       test_data · test_features · test_explain · test_api · test_psi  (77 tests)
+Dockerfile · docker-compose.yml · .github/workflows/ci.yml</pre>
+<p>Le projet se lance en trois commandes : <code>pip install -r requirements.txt</code>, <code>python train.py</code>, puis <code>uvicorn app:app</code>. Les dépendances sont épinglées à des versions exactes. Nous avons fixé pandas en version 2.3.3 car Evidently 0.7 n'est pas compatible avec pandas 3.</p>
+
+<!-- =============================== 4. MODÉLISATION =============================== -->
+<h1 id="s4"><span class="num">4</span>Préprocessing et modélisation</h1>
+
+<h2 id="s4-1">4.1 Encodage : catégories natives plutôt que one-hot</h2>
+<p>Le choix de l'encodage des variables catégorielles a un impact direct sur la lisibilité des explications. Un encodage one-hot transformerait les 13 variables catégorielles en 54 colonnes binaires, soit 61 colonnes au total. SHAP produirait alors une valeur par <i>modalité</i>. L'explication « <code>checking_status_&lt;0 = 1 : +0,4 ; checking_status_no checking = 0 : +0,2</code> » serait difficile à lire, et il faudrait réagréger les valeurs à la main.</p>
+<p>Nous avons retenu l'<b>encodage catégoriel natif de XGBoost</b> (<code>enable_categorical=True</code>), après avoir vérifié expérimentalement que SHAP TreeExplainer le supporte. On obtient <b>une valeur SHAP par variable d'origine</b> (20), avec une additivité exacte (écart maximal de 4·10<sup>-6</sup>). Le préprocesseur <code>CreditPreprocessor</code> fige les modalités apprises sur le jeu d'entraînement et les sauvegarde dans un schéma JSON. Une même modalité garde ainsi le même code interne à l'entraînement et en production. Une modalité inconnue lève une erreur en mode strict. Les variables numériques ne sont pas normalisées, car les arbres y sont insensibles.</p>
+
+<h2 id="s4-2">4.2 Entraînement et réglage des hyperparamètres</h2>
+<p>Les hyperparamètres sont choisis par recherche sur grille (24 combinaisons de <code>max_depth</code>, <code>learning_rate</code>, <code>n_estimators</code> et <code>min_child_weight</code>), évaluée en validation croisée stratifiée à 5 plis sur le jeu d'entraînement. Chaque essai est enregistré comme un run MLflow enfant. La meilleure configuration est volontairement simple : arbres de profondeur 3, taux d'apprentissage de 0,03, 150 arbres.</p>
+<p><b>Pas de pondération des classes.</b> Nous n'utilisons pas <code>scale_pos_weight</code>, qui compense souvent le déséquilibre, parce qu'il gonfle artificiellement les probabilités prédites. Or l'API doit renvoyer une probabilité de défaut interprétable. Le déséquilibre et l'asymétrie des coûts sont gérés par le <b>seuil de décision</b>.</p>
+
+<h2 id="s4-3">4.3 Choix du seuil par le coût métier</h2>
+<p>Accorder un crédit à un mauvais payeur (faux négatif) coûte bien plus cher que refuser un bon payeur (faux positif). Nous reprenons la matrice de coût de la documentation du German Credit : FN = 5, FP = 1. Le seuil retenu minimise le coût moyen par client. Il est calculé sur les prédictions <i>out-of-fold</i> du jeu d'entraînement, et non sur le jeu de test, ce qui évite toute fuite (figure 3).</p>
+<div class="row">
+  <figure><img src="figures/threshold_cost_curve.png"><div class="caption"><b>Figure 3.</b> Coût moyen par client selon le seuil (validation croisée). Seuil retenu : 0,16.</div></figure>
+  <figure><img src="figures/confusion_matrix.png" style="width: 92%"><div class="caption"><b>Figure 4.</b> Matrice de confusion sur le test au seuil de 0,16.</div></figure>
+  <figure><img src="figures/roc_curve.png"><div class="caption"><b>Figure 5.</b> Courbe ROC sur le test (AUC = 0,816).</div></figure>
+</div>
+<p>Le seuil optimal (0,16) est proche de la valeur théorique 1/(1+5) ≈ 0,17 qu'on obtiendrait avec des probabilités parfaitement calibrées. Cela confirme l'intérêt de ne pas déformer les probabilités.</p>
+
+<h2 id="s4-4">4.4 Performances</h2>
+<table>
+  <tr><th>Métrique</th><th class="r">Valeur</th><th>Métrique</th><th class="r">Valeur</th></tr>
+  <tr><td>ROC-AUC (validation croisée, 5 plis)</td><td class="r"><b>0,774</b></td><td>Rappel des défauts</td><td class="r"><b>95,0 %</b></td></tr>
+  <tr><td>ROC-AUC (test)</td><td class="r"><b>0,816</b></td><td>Précision</td><td class="r">42,2 %</td></tr>
+  <tr><td>PR-AUC (test)</td><td class="r">0,657</td><td>F1</td><td class="r">0,585</td></tr>
+  <tr><td>Score de Brier</td><td class="r">0,155</td><td>Coût moyen / client</td><td class="r">0,465</td></tr>
+</table>
+<p>Sur les 60 mauvais payeurs du test, le modèle en détecte 57 et n'en laisse passer que 3. En contrepartie, 78 bons payeurs sur 140 sont refusés. C'est la conséquence directe du coût 5:1 : le modèle est volontairement prudent. Avec une matrice de coût différente, le seuil, et donc le taux de refus, s'ajusterait automatiquement. Une AUC d'environ 0,78 à 0,82 est conforme à l'état de l'art sur ce jeu de données, qui est petit et bruité.</p>
+
+
+<!-- =============================== 5. GLOBAL =============================== -->
+<h1 id="s5"><span class="num">5</span>Explicabilité globale</h1>
+
+<h2 id="s5-1">5.1 Rappel : les valeurs SHAP</h2>
+<p>SHAP (Lundberg et Lee, 2017) attribue à chaque variable une contribution à la prédiction, fondée sur les valeurs de Shapley de la théorie des jeux coopératifs. Pour un modèle XGBoost binaire, les contributions sont exprimées en <b>log-odds</b> et vérifient la propriété d'efficience :</p>
+<pre>base_value + Σ SHAP(variable_j) = logit(P(défaut)) = ln( P / (1 − P) )</pre>
+<p>La valeur de base (−0,849, soit P = 30 %) est la prédiction moyenne. Une contribution positive augmente le risque, une contribution négative le diminue. TreeExplainer calcule ces valeurs <b>exactement</b> pour les modèles à arbres. Nous vérifions systématiquement l'additivité : l'écart maximal observé est de 1,5·10<sup>-6</sup>, et l'entraînement échoue si l'écart dépasse 10<sup>-3</sup>.</p>
+
+<h2 id="s5-2">5.2 Importance globale et sens des effets</h2>
+<p>L'importance globale d'une variable est la moyenne des |SHAP| sur le jeu de test (figure 6). <code>checking_status</code> domine avec 21,6 % de l'importance totale, devant <code>duration</code> (11,9 %), <code>savings_status</code> (10,0 %), <code>employment</code> (7,8 %), <code>other_payment_plans</code> (7,6 %), <code>credit_history</code> (7,4 %) et <code>purpose</code> (7,0 %). Ces sept variables concentrent 73 % de l'importance. À l'autre extrémité, <code>num_dependents</code>, <code>foreign_worker</code> et <code>residence_since</code> pèsent chacune moins de 0,5 %.</p>
+<figure><img src="figures/shap_beeswarm.png" style="width: 56%"><div class="caption"><b>Figure 6.</b> Graphique beeswarm : chaque point est un client du test. Position = contribution au risque ; couleur = valeur de la variable. Pour les variables catégorielles, la couleur reflète le code de la modalité et n'a pas de sens ordinal.</div></figure>
+
+<h2 id="s5-3">5.3 Effets détaillés</h2>
+<p>Les <i>dependence plots</i> montrent des effets non linéaires cohérents avec le métier (figures 7 et 8) :</p>
+<ul>
+  <li><b>Durée</b> : le risque croît fortement jusqu'à environ 24 mois, puis atteint un plateau.</li>
+  <li><b>Montant</b> : effet en U. Les très petits crédits et les gros montants (au-delà de 8 000 DM) sont plus risqués que les montants intermédiaires.</li>
+  <li><b>Âge</b> : les moins de 25 ans sont pénalisés. L'effet s'atténue ensuite.</li>
+  <li><b>Compte courant</b> : <code>&lt;0</code> ajoute environ +0,5 log-odds, <code>no checking</code> en retire environ 0,8.</li>
+  <li><b>Épargne</b> : faible (<code>&lt;100</code>), elle pénalise ; élevée, ou <code>no known savings</code>, elle rassure.</li>
+  <li><b>Emploi</b> : une ancienneté de moins d'un an ou le chômage augmentent le risque ; 4 à 7 ans d'ancienneté le réduisent le plus.</li>
+  <li><b>Autres crédits</b> (<code>bank</code>, <code>stores</code>) : nettement pénalisants.</li>
+</ul>
+<figure><img src="figures/shap_dependence_numeric.png" style="width: 84%"><div class="caption"><b>Figure 7.</b> Dependence plots des variables numériques (couleur : variable de plus forte interaction).</div></figure>
+<figure><img src="figures/shap_dependence_categorical.png" style="width: 80%"><div class="caption"><b>Figure 8.</b> Contribution SHAP par modalité (à droite = plus risqué).</div></figure>
+
+<h2 id="s5-4">5.4 Le biais de <code>credit_history</code> rendu visible</h2>
+<table>
+  <tr><th>Modalité de <code>credit_history</code></th><th class="r">SHAP moyen</th><th class="r">Taux de défaut (train)</th></tr>
+  <tr><td>critical/other existing credit</td><td class="r">−0,389</td><td class="r">16,8 %</td></tr>
+  <tr><td>existing paid</td><td class="r">+0,047</td><td class="r">31,8 %</td></tr>
+  <tr><td>delayed previously</td><td class="r">+0,153</td><td class="r">36,2 %</td></tr>
+  <tr><td>no credits/all paid</td><td class="r">+0,363</td><td class="r">54,5 %</td></tr>
+  <tr><td>all paid</td><td class="r">+0,400</td><td class="r">54,5 %</td></tr>
+</table>
+<p>Le modèle a appris qu'un historique « critique » <b>diminue</b> le risque. SHAP explique fidèlement le <i>modèle</i>, pas la <i>causalité</i>. Ce comportement reflète le biais de sélection des données, et il serait dangereux de l'appliquer tel quel en production. <b>C'est précisément l'intérêt de l'XAI</b> : sans explication, ce comportement discutable serait passé inaperçu derrière une bonne AUC.</p>
+
+<h2 id="s5-5">5.5 Robustesse de l'explication globale</h2>
+<p><b>SHAP et analyse univariée.</b> Le classement SHAP est corrélé au classement de l'EDA (Spearman = 0,83), mais avec des écarts instructifs. Le modèle s'appuie davantage sur <code>duration</code>, <code>installment_commitment</code> et <code>credit_amount</code> que ne le laisse prévoir leur lien univarié. Il s'appuie moins sur <code>credit_history</code> et <code>housing</code>, en partie redondantes avec d'autres variables.</p>
+<p><b>TreeSHAP et KernelSHAP.</b> En plus de TreeSHAP, l'entraînement enregistre via <code>mlflow.shap.log_explanation</code> une explication <b>KernelSHAP</b> : agnostique au modèle, approximative, calculée en probabilité sur 50 clients. Les deux méthodes concordent remarquablement (figure 9) : Spearman de 0,98 entre les importances, corrélation moyenne de 0,98 par client et 99,8 % d'accord de signe. Un premier calcul donnait 50 % d'accord de signe. C'était un artefact : KernelSHAP met exactement à zéro la moitié des contributions, car il sélectionne des variables par régularisation L1. La comparaison doit donc porter sur les contributions non nulles. Deux méthodes de nature différente racontent la même histoire, ce qui renforce la confiance dans les explications.</p>
+<figure><img src="figures/shap_tree_vs_kernel.png" style="width: 36%"><div class="caption"><b>Figure 9.</b> Importance globale TreeSHAP et KernelSHAP (normalisées), ρ = 0,98.</div></figure>
+
+<!-- =============================== 6. LOCAL =============================== -->
+<h1 id="s6"><span class="num">6</span>Explicabilité locale</h1>
+
+<h2 id="s6-1">6.1 Trois décisions expliquées</h2>
+<p>Nous analysons trois clients du jeu de test : le plus risqué, le plus sûr, et un client à la frontière, dont la probabilité est la plus proche du seuil.</p>
+<table>
+  <tr><th>Client</th><th class="r">P(défaut)</th><th>Décision</th><th>Réalité</th><th>Trois principaux facteurs SHAP (log-odds)</th></tr>
+  <tr><td>Risque élevé</td><td class="r">0,761</td><td>Refus</td><td>bad</td><td>compte courant <code>&lt;0</code> (+0,65), locataire (+0,24), ancienneté &lt; 1 an (+0,24)</td></tr>
+  <tr><td>Risque faible</td><td class="r">0,023</td><td>Accord</td><td>good</td><td>pas de compte courant (−0,82), ancienneté 4–7 ans (−0,45), épargne inconnue (−0,42)</td></tr>
+  <tr><td>Frontière</td><td class="r">0,165</td><td>Refus</td><td>good</td><td>pas de compte courant (−0,91), <b>sans emploi (+0,43)</b>, historique critique (−0,42)</td></tr>
+</table>
+<div class="row">
+  <figure><img src="figures/shap_waterfall_high_risk.png"><div class="caption"><b>Figure 10.</b> Client à risque élevé (P = 0,76).</div></figure>
+  <figure><img src="figures/shap_waterfall_borderline.png"><div class="caption"><b>Figure 11.</b> Client à la frontière (P = 0,165, seuil 0,16).</div></figure>
+</div>
+<p>Le cas du client à la frontière est le plus instructif. Il est refusé de justesse, alors qu'il était en réalité bon payeur : c'est un faux positif. Le chômage (+0,43) l'emporte de peu sur des facteurs très favorables. C'est le prix du seuil bas choisi pour limiter les faux négatifs. L'explication permet ici une action concrète : un conseiller peut identifier ce dossier comme limite, constater que la décision repose essentiellement sur la situation d'emploi et demander des garanties complémentaires plutôt que refuser.</p>
+
+<h2 id="s6-2">6.2 Log-odds et probabilité</h2>
+<p>Les contributions SHAP sont additives en log-odds, mais pas en probabilité. Une même contribution pèse beaucoup plus près de 50 % qu'aux extrêmes, à cause de la forme sigmoïde. Retirer le facteur <code>checking_status</code> ne change la probabilité du client sûr que de 2,7 points (P = 2 %). Pour le client à la frontière, le même retrait la change de 16,4 points. L'API renvoie donc les valeurs en log-odds, qui sont exactes et additives. La traduction en probabilité reste une aide à la lecture, à présenter avec précaution.</p>
+
+<h2 id="s6-3">6.3 L'explication locale servie par l'API</h2>
+<p>L'endpoint <code>POST /predict</code> renvoie, pour chaque demande, la probabilité, la décision, le seuil, la version du modèle, la valeur de base et les <b>trois principaux facteurs SHAP</b>, avec la valeur brute de la variable et le sens de son effet :</p>
+<pre>{ "default_probability": 0.843, "prediction": "bad", "decision": "refuse",
+  "threshold": 0.16, "model_version": "1", "base_value": -0.849,
+  "top_factors": [
+    {"feature": "duration",            "value": 36,     "shap_value": 0.502, "effect": "increases_risk"},
+    {"feature": "checking_status",     "value": "&lt;0",   "shap_value": 0.407, "effect": "increases_risk"},
+    {"feature": "other_payment_plans", "value": "bank", "shap_value": 0.284, "effect": "increases_risk"} ],
+  "request_id": "f6a3b9eb52514cce9b15d8ff14d394b3" }</pre>
+<p>Le paramètre <code>top_k</code> (de 1 à 20) permet d'obtenir plus de facteurs. Les valeurs affichées sont les valeurs brutes du client (« <code>&lt;0</code> », « 36 mois »), et non des codes internes. L'explication est donc directement lisible par un conseiller.</p>
+
+<!-- =============================== 7. MLOPS =============================== -->
+<h1 id="s7"><span class="num">7</span>Intégration MLOps</h1>
+
+<h2 id="s7-1">7.1 Ce que consigne chaque run MLflow</h2>
+<table>
+  <tr><th style="width:22%">Élément</th><th>Contenu</th></tr>
+  <tr><td>Paramètres et métriques</td><td>Hyperparamètres, coûts FN/FP ; AUC (CV et test), PR-AUC, Brier, précision, rappel, F1, coût, seuil ; additivité SHAP, part de la première variable</td></tr>
+  <tr><td>Traçabilité</td><td>Jeux de données train et test (<code>mlflow.log_input</code>), commit Git en tag ; 24 runs enfants pour la recherche d'hyperparamètres</td></tr>
+  <tr><td>Modèle</td><td>Modèle pyfunc <code>CreditRiskModel</code> : préprocesseur, XGBoost, <b>explainer SHAP</b> et seuil, avec une signature sur données brutes</td></tr>
+  <tr><td><code>explanations/</code></td><td>Beeswarm, bar plot, waterfalls, importance globale (JSON et CSV) et <code>shap_values_reference.parquet</code>, la référence du monitoring</td></tr>
+  <tr><td><code>shap_kernel/</code></td><td>Explication native <code>mlflow.shap.log_explanation</code> (KernelSHAP)</td></tr>
+  <tr><td><code>evaluation/</code></td><td>Courbe ROC, matrice de confusion, courbe coût / seuil</td></tr>
+</table>
+<figure><img src="../docs/screenshots/mlflow_shap_artifacts.png" style="width: 72%"><div class="caption"><b>Figure 12.</b> Artefacts d'explication d'un run dans l'interface MLflow.</div></figure>
+
+<h2 id="s7-2">7.2 L'explainer consigné avec le modèle</h2>
+<p>L'énoncé demande que l'explainer soit consigné avec le modèle. Les deux approches directes ont échoué, et nous l'avons constaté expérimentalement :</p>
+<ul>
+  <li><b><code>mlflow.xgboost.log_model</code></b> convertit les colonnes catégorielles en <code>string</code> dans la signature. La prédiction pyfunc échoue ensuite avec l'erreur « <i>Can not safely convert category to &lt;U0</i> ».</li>
+  <li><b><code>mlflow.shap.log_explainer</code></b> enregistre bien un TreeExplainer, mais <code>mlflow.shap.load_explainer</code> ne parvient pas à le recharger (« <i>Unsupported encoder type found: None</i> »), quel que soit le mode de sérialisation.</li>
+</ul>
+<p>Nous avons donc conçu un <b>modèle pyfunc personnalisé</b>, <code>CreditRiskModel</code>. Il reçoit des données brutes (chaînes et entiers), applique le préprocesseur figé et prédit. Il expose aussi une méthode <code>explain()</code>, qui renvoie la prédiction, le top-k SHAP et les 20 valeurs SHAP. L'explainer est sérialisé avec <code>cloudpickle</code> à l'intérieur même de l'artefact du modèle. Nous avons vérifié qu'il se recharge à l'identique, au bit près. Charger <code>models:/credit-risk-xgb@champion</code> fournit ainsi en une seule opération le modèle, son explainer et son seuil.</p>
+
+<h2 id="s7-3">7.3 Model Registry et promotion du champion</h2>
+<p>Chaque entraînement crée une nouvelle version dans le registre <code>credit-risk-xgb</code>. L'alias <code>champion</code> est déplacé si la nouvelle version fait au moins aussi bien que le champion actuel. Le choix du critère de comparaison s'est révélé crucial :</p>
+<div class="box">
+  <div class="box-title">Problème constaté : le bruit du jeu de test</div>
+  <p>Un modèle à arbres profonds (profondeur 8, taux d'apprentissage 0,3) obtenait une <b>meilleure AUC sur le test</b> (0,823 contre 0,816) et aurait été promu sur ce critère. Pourtant, son AUC en validation croisée était nettement plus faible (0,748 contre 0,774), et son seuil optimal dégénéré (0,05) trahissait des probabilités extrêmes. Avec seulement 200 lignes, l'AUC du test est trop bruitée pour décider.</p>
+  <p><b>Solution</b> : la promotion se fait sur la <b>cv_auc</b> (5 plis sur 600 lignes, plus stable). Le test reste réservé à l'évaluation finale.</p>
+</div>
+<figure><img src="../docs/screenshots/mlflow_registry.png" style="width: 74%"><div class="caption"><b>Figure 13.</b> Model Registry : la version 2 (arbres profonds) n'a pas été promue ; la version 1 porte l'alias champion.</div></figure>
+
+<h2 id="s7-4">7.4 L'API de service</h2>
+<p>Au démarrage, l'API FastAPI charge le champion depuis le Model Registry, avec l'importance globale du même run. Si MLflow est indisponible, elle se rabat sur l'export local <code>artifacts/</code>. Sans aucun modèle, elle démarre en mode dégradé : <code>/health</code> indique « unavailable » et <code>/predict</code> renvoie une erreur 503, plutôt que de planter.</p>
+<table>
+  <tr><th style="width:30%">Endpoint</th><th>Rôle</th></tr>
+  <tr><td><code>POST /predict?top_k=3</code></td><td>Probabilité, décision et top-k facteurs SHAP</td></tr>
+  <tr><td><code>POST /predict/batch</code></td><td>Même chose pour 1 à 1 000 demandes</td></tr>
+  <tr><td><code>GET /explain/global</code></td><td>Importance globale des variables</td></tr>
+  <tr><td><code>GET /health</code>, <code>GET /model/info</code></td><td>État, version et source du modèle ; hyperparamètres, métriques, seuil</td></tr>
+</table>
+<p>Les entrées sont validées par Pydantic. Les modalités autorisées sont typées et visibles dans la documentation Swagger, les variables numériques sont bornées et les champs inconnus refusés. Un test vérifie que les modalités acceptées par l'API correspondent exactement à celles connues du modèle. <b>Chaque prédiction est journalisée</b> (entrées, probabilité, version du modèle et 20 valeurs SHAP) dans un fichier JSON Lines, qui alimente le monitoring. Une prédiction expliquée prend environ 30 ms.</p>
+
+<!-- =============================== 8. MONITORING =============================== -->
+<h1 id="s8"><span class="num">8</span>Monitoring de la dérive des explications</h1>
+
+<h2 id="s8-1">8.1 Méthode</h2>
+<p>Le monitoring compare le trafic de production, lu dans le journal de l'API, à la <b>référence</b> enregistrée dans le run MLflow du champion. Il calcule quatre familles d'indicateurs :</p>
+<ul>
+  <li>le <b>PSI des données</b>, pour chacune des 20 variables ;</li>
+  <li>le <b>PSI des valeurs SHAP</b>, pour chacune des 20 variables. C'est la dérive des explications proprement dite ;</li>
+  <li>le <b>PSI des probabilités prédites</b> ;</li>
+  <li>la <b>stabilité de l'importance globale</b> : corrélation de Spearman entre les classements, et part du top 5 commune à la référence et à la production.</li>
+</ul>
+<p>Le <i>Population Stability Index</i> compare deux distributions découpées en intervalles (déciles de la référence) :</p>
+<pre>PSI = Σ_bins (p_prod − p_ref) · ln(p_prod / p_ref)        stable &lt; 0,10 ≤ modéré &lt; 0,25 ≤ fort</pre>
+<p>Pour tester le système, nous envoyons à l'API les 200 demandes du jeu « production », jamais vues à l'entraînement, selon trois scénarios :</p>
+<table>
+  <tr><th style="width:20%">Scénario</th><th>Modifications appliquées</th></tr>
+  <tr><td><code>none</code></td><td>Aucune : même population que la référence</td></tr>
+  <tr><td><code>economic_shock</code></td><td>Crise simulée sur des variables <b>importantes</b> : comptes courants négatifs, épargne faible, emplois récents, crédits plus longs et 60 % plus élevés, autres crédits en cours</td></tr>
+  <tr><td><code>irrelevant</code></td><td>Dérive forte sur des variables <b>négligeables</b> : personnes à charge, téléphone, ancienneté au domicile, type d'emploi, nombre de crédits</td></tr>
+</table>
+
+<h2 id="s8-2">8.2 Trois décisions de calibrage</h2>
+<div class="box">
+  <div class="box-title">1. Seuil d'alerte à 0,25 : le bruit d'échantillonnage</div>
+  <p>Sans aucune dérive, deux échantillons de 200 lignes donnent déjà des PSI de 0,10 à 0,20 (par exemple 0,199 pour le SHAP de <code>credit_amount</code>). Une alerte à 0,10 se déclencherait en permanence.</p>
+</div>
+<div class="box">
+  <div class="box-title">2. Evidently en méthode PSI : les faux positifs du chi-deux</div>
+  <p>Avec ses tests statistiques par défaut, Evidently signalait <b>6 colonnes en dérive sans aucune dérive</b>. Le test du chi-deux n'est pas fiable avec des modalités rares (effectifs attendus inférieurs à 5 sur 200 lignes). Configuré en méthode PSI avec un seuil de 0,25, il ne produit plus aucun faux positif.</p>
+</div>
+<div class="box">
+  <div class="box-title">3. Critère de matérialité : le PSI est insensible à l'échelle</div>
+  <p>Lors du scénario de crise, <code>num_dependents</code> (0,1 % de l'importance, données inchangées) affichait un PSI SHAP de 0,56. Ses valeurs SHAP sont concentrées dans un intervalle minuscule autour de zéro. Les déciles de référence sont donc très étroits, et un décalage infime suffit à faire exploser le PSI. <b>Solution</b> : une alerte SHAP n'est levée que pour une variable qui pèse au moins 2 % de l'importance globale, en référence ou en production. Les autres dérives sont signalées à titre informatif.</p>
+</div>
+<p>La règle d'alerte est finalement la suivante : PSI SHAP ≥ 0,25 sur une variable matérielle, <b>ou</b> PSI des prédictions ≥ 0,25, <b>ou</b> moins de trois variables communes dans le top 5. En cas d'alerte, le script renvoie le code de sortie 1, ce qui le rend directement utilisable dans un pipeline automatisé.</p>
+
+<h2 id="s8-3">8.3 Résultats</h2>
+<table>
+  <tr><th>Scénario</th><th class="r">Données en dérive</th><th class="r">Alertes SHAP</th><th class="r">PSI prédictions</th><th class="r">P(défaut) moyenne</th><th class="r">Taux de refus</th><th>Résultat</th></tr>
+  <tr><td><code>none</code></td><td class="r">0</td><td class="r">0</td><td class="r">0,15</td><td class="r">0,298</td><td class="r">66,5 %</td><td>aucune alerte</td></tr>
+  <tr><td><code>economic_shock</code></td><td class="r">4</td><td class="r">9</td><td class="r">0,85</td><td class="r">0,475</td><td class="r">89,0 %</td><td><b>alerte</b></td></tr>
+  <tr><td><code>irrelevant</code></td><td class="r">5</td><td class="r">1</td><td class="r">0,14</td><td class="r">0,294</td><td class="r">65,0 %</td><td>dérive des données ignorée</td></tr>
+</table>
+<div class="row">
+  <figure><img src="../monitoring/reports/economic_shock/psi_comparison.png"><div class="caption"><b>Figure 14.</b> Crise simulée : PSI des données (bleu clair) et PSI des SHAP (orange ; gris = variable négligeable).</div></figure>
+  <figure><img src="../monitoring/reports/irrelevant/psi_comparison.png"><div class="caption"><b>Figure 15.</b> Dérive sur des variables négligeables : seules des variables grises dépassent le seuil, sauf <code>installment_commitment</code>.</div></figure>
+</div>
+<p><b>Scénario sans dérive.</b> Aucune alerte n'est levée. L'importance globale reste stable (Spearman = 0,99), et le PSI maximal des SHAP (0,199) reste sous le seuil : le système ne crée pas de fausse alerte.</p>
+<p><b>Crise simulée.</b> L'alerte est franche : 9 variables matérielles en dérive SHAP (<code>duration</code> 1,98, <code>savings_status</code> 0,84, <code>other_payment_plans</code> 0,58…), un PSI des prédictions de 0,85, et une probabilité moyenne de défaut qui passe de 0,30 à 0,48. Un effet subtil apparaît aussi : l'importance de <code>checking_status</code> <b>baisse</b> (de 21,6 % à 18,0 %). En effet, de nombreux clients passent de <code>no checking</code> (contribution d'environ −0,8) à <code>&lt;0</code> (environ +0,5, plus faible en valeur absolue). Le monitoring des explications révèle ainsi comment la décision se recompose, et pas seulement qu'elle change.</p>
+
+<h2 id="s8-4">8.4 Une dérive des explications sans dérive des données</h2>
+<p>Le scénario <code>irrelevant</code> illustre l'apport propre du monitoring des explications, dans les deux sens :</p>
+<ul>
+  <li><b>Il évite des fausses alertes.</b> Cinq variables ont une dérive des données massive (PSI de 1,1 à 3,0), mais elles pèsent ensemble moins de 3 % de la décision. Un monitoring fondé sur les seules données déclencherait cinq alertes inutiles, alors que les prédictions sont stables (PSI 0,14).</li>
+  <li><b>Il détecte ce que le monitoring des données ne voit pas.</b> Les données de <code>installment_commitment</code> sont parfaitement stables (PSI des données de 0,007), mais ses contributions SHAP changent (PSI SHAP de 0,33). À cause des interactions apprises par les arbres, la même valeur de mensualité ne pèse plus de la même façon lorsque le profil du reste de la population change. C'est une <b>dérive des explications sans dérive des données</b>, invisible pour un monitoring classique.</li>
+</ul>
+<h2 id="s8-5">8.5 Traçabilité et rapports</h2>
+<p>Chaque exécution produit un rapport JSON, des graphiques et deux rapports HTML Evidently (sur les variables et sur les valeurs SHAP). Elle crée aussi un run dans l'expérience MLflow <code>credit-risk-xai-monitoring</code>, avec le PSI de chaque variable en métrique. L'historique de la santé des explications est ainsi conservé à côté de l'historique des modèles.</p>
+<figure><img src="../docs/screenshots/evidently_shap_drift.png" style="width: 52%"><div class="caption"><b>Figure 16.</b> Rapport Evidently sur les valeurs SHAP du scénario de crise. Evidently, sans critère de matérialité, compte 14 colonnes en dérive.</div></figure>
+
+<!-- =============================== 9. QUALITÉ =============================== -->
+<h1 id="s9"><span class="num">9</span>Qualité logicielle : tests, CI et Docker</h1>
+
+<h2 id="s9-1">9.1 Tests automatisés</h2>
+<p>Le projet comprend <b>77 tests pytest</b>, exécutés en une quinzaine de secondes. Les tests d'explication et d'API s'appuient sur un petit modèle entraîné par une fixture et rechargé exactement comme en production. Ils ne dépendent donc ni de MLflow ni d'artefacts préexistants.</p>
+<table>
+  <tr><th style="width:22%">Fichier</th><th class="r" style="width:8%">Tests</th><th>Ce qui est vérifié</th></tr>
+  <tr><td><code>test_data.py</code></td><td class="r">7</td><td>Tailles, stratification, schéma, absence de fuite entre les jeux, rejet des données invalides</td></tr>
+  <tr><td><code>test_features.py</code></td><td class="r">8</td><td>Types, une colonne par variable, codes catégoriels stables d'un lot à l'autre, modalités inconnues</td></tr>
+  <tr><td><code>test_explain.py</code></td><td class="r">18</td><td><b>Cohérence des explications</b> : additivité, valeur de base, déterminisme, top-k valide et égal aux plus grandes contributions, stabilité face à une perturbation de 1 %, cohérence métier</td></tr>
+  <tr><td><code>test_api.py</code></td><td class="r">22</td><td>Santé, top 3 cohérent, égalité avec le modèle, validation (422), lot, explication globale, journalisation, mode dégradé, schéma de l'API égal au schéma du modèle</td></tr>
+  <tr><td><code>test_psi.py</code></td><td class="r">22</td><td>Propriétés du PSI, scénarios valides pour l'API, pipeline de bout en bout (API, journal, monitoring)</td></tr>
+</table>
+<p>Le script <code>validate_explanations.py</code> applique en plus au modèle réellement entraîné une batterie de contrôles : additivité, cohérence de chaque explication locale, déterminisme, importance globale non dégénérée (aucune variable au-delà de 90 %, au moins 5 variables actives) et <b>cohérence métier</b>. Un compte courant négatif doit augmenter le risque en moyenne, et la contribution de la durée doit croître avec la durée (corrélation observée : +0,75).</p>
+
+<h2 id="s9-2">9.2 Intégration continue</h2>
+<p>Le workflow GitHub Actions rejoue à chaque push l'intégralité du cycle de vie, en trois jobs (figure 17) :</p>
+<ol>
+  <li><b>Lint</b> : <code>ruff check</code> et <code>ruff format --check</code> ;</li>
+  <li><b>Entraînement, tests et validation</b> : téléchargement des données, entraînement rapide avec MLflow et Model Registry, 77 tests, validation des explications, puis <b>test du monitoring</b>. Le scénario sans dérive ne doit lever aucune alerte, et le scénario de crise <b>doit</b> en lever une : la CI échoue si la dérive n'est pas détectée ;</li>
+  <li><b>Docker</b> : construction de l'image avec le modèle entraîné en CI, démarrage du conteneur, puis test de <code>/health</code> et <code>/predict</code>.</li>
+</ol>
+<figure><img src="../docs/screenshots/ci_github_actions.png" style="width: 70%"><div class="caption"><b>Figure 17.</b> Exécution du pipeline CI sur GitHub Actions (3 jobs, environ 4 minutes).</div></figure>
+
+<h2 id="s9-3">9.3 Conteneurisation</h2>
+<p>L'image Docker (<code>python:3.12-slim</code>, environ 1,4 Go) embarque le modèle champion exporté et fonctionne sans MLflow. Elle installe uniquement les dépendances nécessaires à l'API (<code>mlflow-skinny</code> au lieu de MLflow complet, ni Evidently ni matplotlib), s'exécute sous un utilisateur non root et déclare un <code>HEALTHCHECK</code>. Le fichier <code>docker-compose.yml</code> partage le journal des prédictions avec l'hôte. Nous avons vérifié le parcours complet : trafic HTTP vers le conteneur, journal sur l'hôte, puis alerte du monitoring.</p>
+
+<!-- =============================== 10. DISCUSSION =============================== -->
+<h1 id="s10"><span class="num">10</span>Équité, limites et perspectives</h1>
+
+<h2 id="s10-1">10.1 Équité</h2>
+<p>Les variables sensibles <code>personal_status</code>, <code>age</code> et <code>foreign_worker</code> représentent ensemble <b>6,2 % de l'importance</b> (rangs 11, 13 et 19). Leur poids est faible mais non nul. Être <code>male single</code> diminue le risque prédit (−0,07), alors que les autres statuts l'augmentent (+0,06 à +0,09), et les moins de 25 ans sont pénalisés. Dans un contexte réel, ces variables devraient être retirées, ou au minimum faire l'objet d'un audit d'équité (parité des taux d'acceptation, égalité des chances). Le monitoring SHAP permet déjà de surveiller que leur part d'importance n'augmente pas en production. Le retrait de ces variables ne garantirait toutefois pas l'absence de discrimination : d'autres variables peuvent servir d'indicateurs indirects (<i>proxies</i>).</p>
+
+<h2 id="s10-2">10.2 Limites</h2>
+<ul>
+  <li><b>Taille des données</b> : 1 000 lignes, dont 200 pour le test. Les métriques et les PSI sont sensibles au bruit d'échantillonnage, comme l'ont montré la promotion et le calibrage des seuils.</li>
+  <li><b>Corrélation et causalité</b> : SHAP explique le modèle, pas le monde. Le biais de <code>credit_history</code> en est l'illustration.</li>
+  <li><b>Variables corrélées</b> : TreeSHAP en mode <i>path-dependent</i> répartit le crédit entre <code>duration</code> et <code>credit_amount</code> d'une manière qui dépend de la structure des arbres.</li>
+  <li><b>Lecture en probabilité</b> : les contributions ne sont additives qu'en log-odds.</li>
+  <li><b>Dérive simulée</b> : nos scénarios sont synthétiques. Une dérive réelle serait plus progressive et mêlerait plusieurs causes.</li>
+  <li><b>Matrice de coût</b> : le ratio 5:1 conduit à refuser environ deux tiers des demandes. En pratique, il faudrait le calibrer avec les équipes métier.</li>
+</ul>
+
+<h2 id="s10-3">10.3 Perspectives : la combinaison XAI + GenAI</h2>
+<p>L'énoncé invite à découvrir la combinaison « XAI + GenAI ». Les explications SHAP sont exactes, mais leur format (log-odds, noms de variables) reste technique. Un modèle de langage pourrait les reformuler en langage naturel, pour un conseiller ou pour le client, par exemple : « <i>Votre demande présente un risque élevé principalement en raison du solde négatif de votre compte courant et de la durée du crédit (36 mois)…</i> ». Pour rester fiable, une telle couche devrait respecter des garde-fous stricts :</p>
+<ul>
+  <li><b>Fidélité</b> : le LLM ne reformule que les facteurs SHAP fournis, sans inventer de cause. Le prompt contient uniquement la probabilité, la décision et le top-k.</li>
+  <li><b>Vérifiabilité</b> : l'explication textuelle est accompagnée des valeurs SHAP brutes, et des tests vérifient que chaque variable citée figure bien dans le top-k.</li>
+  <li><b>Robustesse</b> : un modèle de texte simple prend le relais si le LLM est indisponible, pour que l'API et la CI n'en dépendent pas.</li>
+  <li><b>Conformité</b> : traçabilité des textes générés, aucune donnée personnelle envoyée à un service externe sans base légale.</li>
+</ul>
+<p>D'autres prolongements sont naturels : contraintes de monotonie dans XGBoost (sur la durée, par exemple), calibration explicite des probabilités, détection de dérive séquentielle sur des fenêtres glissantes, alerte automatique déclenchant un réentraînement, et un serveur MLflow distant pour un déploiement cloud.</p>
+
+<!-- =============================== 11. CONCLUSION =============================== -->
+<h1 id="s11"><span class="num">11</span>Conclusion</h1>
+<p>Nous avons construit un système de prédiction du risque de défaut de crédit dans lequel l'explicabilité est intégrée à chaque maillon de la chaîne MLOps. Le modèle XGBoost atteint une AUC de 0,82 sur le test, avec un rappel de 95 % sur les défauts au seuil choisi par le coût métier. Les trois piliers de l'XAI sont couverts :</p>
+<ul>
+  <li><b>explicabilité globale</b> : importance SHAP versionnée avec chaque modèle, analysée en détail et confirmée par une seconde méthode (KernelSHAP, ρ = 0,98) ;</li>
+  <li><b>explicabilité locale</b> : chaque réponse de l'API contient les trois principaux facteurs SHAP, lisibles et exacts ;</li>
+  <li><b>surveillance des explications</b> : un monitoring qui distingue les dérives importantes des dérives anodines, et qui détecte des dérives d'explication invisibles pour un monitoring des données.</li>
+</ul>
+<p>Au-delà des outils, ce projet nous a appris que <b>les décisions de conception doivent être validées par l'expérience</b>. Plusieurs choix « évidents » se sont révélés faux une fois testés : promouvoir sur l'AUC du test, faire confiance aux tests statistiques par défaut, alerter sur tout PSI élevé. Il nous a aussi montré la valeur concrète de l'XAI : rendre visible un biais appris par le modèle, identifier un dossier limite pour un conseiller, ou expliquer pourquoi une dérive des données compte, ou ne compte pas.</p>
+<p>L'ensemble est reproductible en trois commandes, testé par 77 tests, validé à chaque push par une intégration continue qui vérifie jusqu'à la détection de dérive, et déployable via Docker.</p>
+
+<h2 id="ref">Références</h2>
+<ol style="font-size: 10pt;">
+  <li>Molnar, C. <i>Interpretable Machine Learning</i>. https://christophm.github.io/interpretable-ml-book</li>
+  <li>Lundberg, S. M., &amp; Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions. <i>Advances in Neural Information Processing Systems (NeurIPS)</i>.</li>
+  <li>Lundberg, S. M. et al. (2020). From local explanations to global understanding with explainable AI for trees. <i>Nature Machine Intelligence</i>, 2, 56–67.</li>
+  <li>MLflow Documentation : <code>mlflow.shap</code>. https://mlflow.org/docs/latest/python_api/mlflow.shap.html</li>
+  <li>Azure Databricks. <i>MLOps workflows</i>. Microsoft Learn.</li>
+  <li><i>XAI Observability: Monitoring Explainability Drift in Production Models</i>. Zenodo (2026).</li>
+  <li><i>Explaining explainability: A comprehensive survey on XAI</i>. ScienceDirect (2026).</li>
+  <li><i>Inside the black box: A comprehensive survey of XAI benchmarks</i>. ScienceDirect (2026).</li>
+  <li>Hofmann, H. <i>Statlog (German Credit Data)</i>. UCI Machine Learning Repository.</li>
+  <li>Chen, T., &amp; Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. <i>KDD</i>.</li>
+</ol>
+
+<h2 id="annexe">Annexe : reproduire le projet</h2>
+<pre>git clone https://github.com/Inas-21/credit-risk-xai.git &amp;&amp; cd credit-risk-xai
+python -m venv .venv &amp;&amp; .venv\Scripts\activate          # Python 3.12
+pip install -r requirements.txt -r requirements-dev.txt
+
+python train.py                          # données, réglage, SHAP, MLflow, Registry (≈ 1 min)
+mlflow ui --backend-store-uri sqlite:///mlflow.db       # http://localhost:5000
+uvicorn app:app --port 8000              # http://localhost:8000/docs
+
+python -m monitoring.simulate_drift --scenario economic_shock     # trafic simulé
+python -m monitoring.run_monitoring --log monitoring/logs/production_economic_shock.jsonl
+
+pytest -q                                # 77 tests
+python -m src.validate_explanations      # contrôles de cohérence des explications
+docker compose up --build -d             # API conteneurisée</pre>
+
+</body>
+</html>
