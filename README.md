@@ -1,5 +1,7 @@
 # Prédiction explicable du risque de défaut de crédit
 
+[![CI](https://github.com/Inas-21/credit-risk-xai/actions/workflows/ci.yml/badge.svg)](https://github.com/Inas-21/credit-risk-xai/actions/workflows/ci.yml)
+
 Système de prédiction du risque de défaut de paiement (German Credit Dataset) qui couvre les trois piliers de l'XAI :
 
 - **explicabilité globale** : importance des variables via SHAP ;
@@ -16,6 +18,7 @@ Stack : XGBoost, SHAP, MLflow, FastAPI, Evidently, pytest, GitHub Actions, Docke
 python -m venv .venv
 .venv\Scripts\activate          # Windows  (Linux/macOS : source .venv/bin/activate)
 pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements-notebooks.txt   # optionnel : exécuter les notebooks
 ```
 
 ## Entraînement
@@ -101,3 +104,16 @@ Une alerte est levée (code de sortie 1) si une variable pesant au moins 2 % de 
 \* `installment_commitment` : ses données sont stables (PSI 0,007), mais ses contributions SHAP changent (PSI 0,33) à cause des interactions avec les variables modifiées. C'est une dérive des explications qu'un monitoring des données seul ne peut pas détecter.
 
 Exemples de rapports : [monitoring/reports/](monitoring/reports/).
+
+## Intégration continue
+
+À chaque push ou pull request, [.github/workflows/ci.yml](.github/workflows/ci.yml) exécute :
+
+1. **Lint** : `ruff check` et `ruff format --check` ;
+2. **Données** : téléchargement, validation du schéma et découpage ;
+3. **Entraînement rapide** : `train.py --quick` (SHAP, MLflow, Model Registry) ;
+4. **Tests** : `pytest` (77 tests : données, préprocessing, cohérence des explications, API, PSI, monitoring) ;
+5. **Validation des explications** du modèle entraîné : additivité SHAP, cohérence du top 3, déterminisme, importance non dégénérée, sens métier ;
+6. **Monitoring** : aucune alerte sur du trafic sans dérive, et une alerte **obligatoire** sur le scénario de dérive (la CI échoue si la dérive n'est pas détectée).
+
+Les rapports (pytest, importance globale, monitoring) sont publiés comme artefacts du workflow.

@@ -166,14 +166,15 @@ Le cœur du critère « Intégration MLOps » (35 %).
 - `test_psi.py` : PSI(x, x) ≈ 0 ; PSI élevé pour deux distributions décalées ; pas de NaN avec des bins vides.
 
 ### Étape 10 : CI GitHub Actions (`.github/workflows/ci.yml`)
-Déclenchée sur push et pull_request :
-1. `actions/checkout`, `actions/setup-python` (3.12), cache pip
-2. `pip install -r requirements.txt -r requirements-dev.txt`
-3. **Lint** : `ruff check .` et `ruff format --check .`
-4. **Entraînement rapide** : `python train.py --quick` (peu d'arbres, MLflow en local dans le runner)
-5. **Tests** : `pytest -v`
-6. **Validation des explications** : script `python -m src.validate_explanations` qui échoue si l'additivité est violée ou si l'importance globale est vide ou dégénérée (ex. une seule feature à plus de 90 % de l'importance)
-7. (optionnel) build de l'image Docker
+Déclenchée sur push vers `main`, sur pull request et manuellement :
+1. Job `lint` : `ruff check` (annotations GitHub) et `ruff format --check`.
+2. Job `test` (après `lint`) : Python 3.12, cache pip et cache du dataset ; installation de `requirements.txt` et `requirements-dev.txt` (Jupyter est isolé dans `requirements-notebooks.txt` pour accélérer la CI).
+3. `python -m src.data`, puis `python train.py --quick` (MLflow SQLite dans le runner : run, Registry, champion, export `artifacts/`).
+4. `pytest -v` (77 tests, rapport JUnit).
+5. **Validation des explications** : `python -m src.validate_explanations` sur le modèle tout juste entraîné.
+6. **Monitoring** : le scénario `none` doit passer sans alerte, et le scénario `economic_shock` **doit** lever une alerte (la CI échoue sinon).
+7. Résumé du modèle dans le résumé du job, et artefacts publiés (rapport pytest, importance globale, rapports de monitoring).
+- Vérifié localement en rejouant toutes les étapes dans un clone vierge du dépôt.
 
 ### Étape 11 : Docker
 - `Dockerfile` : `python:3.12-slim`, installation des requirements, copie de `src/`, `app.py` et des artefacts exportés du modèle ; `CMD uvicorn app:app --host 0.0.0.0 --port 8000`.
