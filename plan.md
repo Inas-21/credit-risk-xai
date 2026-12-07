@@ -124,11 +124,11 @@ Le cœur du critère « Intégration MLOps » (35 %).
 **Critère de fin :** `python train.py` crée un run visible dans `mlflow ui` avec le modèle, l'explainer, les plots SHAP et la version enregistrée dans le Registry.
 
 ### Étape 5 : module d'explication réutilisable (`src/explain.py`)
-- `get_explainer(model)`
-- `local_explanation(explainer, x_row, feature_names, k=3)` : renvoie les `k` features au |SHAP| le plus élevé, avec la valeur de la feature, la contribution SHAP et le sens (augmente ou diminue le risque).
-- `global_importance(shap_values)` : mean |SHAP| par feature.
-- `check_additivity(base_value, shap_row, model_output)` : vérifie que la somme des SHAP plus la base value est égale à la sortie du modèle (en log-odds). Fonction réutilisée dans les tests.
-- Le même code sert dans `train.py`, `app.py` et les tests : une seule source de vérité.
+- `make_explainer`, `shap_values` (log-odds), `to_explanation` (pour les graphiques), `global_importance`, `top_factors` (explication locale top-k), `mean_shap_by_category`, `additivity_error`.
+- Contrôles réutilisables : `check_global_importance` (aucune feature au-delà de 90 %, au moins 5 features actives) et `check_top_factors` (k facteurs distincts, connus, triés, de bon sens).
+- Le même code sert dans `train.py` (qui refuse d'enregistrer un modèle aux explications invalides), `src/model.py`, l'API, la CI et les tests : une seule source de vérité.
+- `src/validate_explanations.py` (utilisé par la CI) : additivité, cohérence locale, déterminisme, importance globale, cohérence métier (`checking_status = "<0"` augmente le risque, SHAP de `duration` croît avec la durée). Code de sortie 1 en cas d'échec.
+- `tests/test_explain.py` : 18 tests de cohérence, sur un petit modèle entraîné par une fixture (indépendant de MLflow et de `artifacts/`).
 
 ### Étape 6 : notebook d'analyse SHAP
 - `notebooks/02_shap_analysis.ipynb` : summary plot, bar plot, dependence plots (ex. `duration`, `credit_amount`, `checking_status`), waterfall de 2 clients (un accepté, un refusé), force plot.

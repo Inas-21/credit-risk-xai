@@ -89,3 +89,59 @@ def logit(p: np.ndarray) -> np.ndarray:
 def additivity_error(values: np.ndarray, base_value: float, proba: np.ndarray) -> float:
     """Écart max entre base_value + somme(SHAP) et logit(proba) : doit être ~0."""
     return float(np.abs(base_value + values.sum(axis=1) - logit(proba)).max())
+
+
+def shap_frame(values: np.ndarray, feature_names: list[str]) -> pd.DataFrame:
+    """Matrice SHAP sous forme de DataFrame (une colonne par feature)."""
+    return pd.DataFrame(values, columns=feature_names)
+
+
+def mean_shap_by_category(values: np.ndarray, X_raw: pd.DataFrame, feature: str) -> pd.Series:
+    """Contribution SHAP moyenne de ``feature`` pour chacune de ses modalités / valeurs."""
+    col = list(X_raw.columns).index(feature)
+    return pd.Series(values[:, col], index=X_raw.index).groupby(X_raw[feature]).mean()
+
+
+# --------------------------------------------------------------------------------------
+# Contrôles de cohérence des explications (utilisés par les tests, la CI et train.py)
+# --------------------------------------------------------------------------------------
+
+ADDITIVITY_TOL = 1e-3  # écart max toléré en log-odds
+MAX_TOP_FEATURE_SHARE = 0.9  # une seule feature > 90 % de l'importance = explication dégénérée
+MIN_ACTIVE_FEATURES = 5  # au moins 5 features avec une contribution non nulle
+
+
+def check_global_importance(importance: pd.DataFrame) -> list[str]:
+    """Renvoie la liste des problèmes détectés (vide = importance globale saine)."""
+    problems = []
+    if importance.empty or not np.isfinite(importance["mean_abs_shap"]).all():
+        return ["importance globale vide ou non finie"]
+    top_share = float(importance["share"].iloc[0])
+    if top_share > MAX_TOP_FEATURE_SHARE:
+        problems.append(
+            f"importance dégénérée : '{importance['feature'].iloc[0]}' = {top_share:.0%}"
+        )
+    active = int((importance["mean_abs_shap"] > 1e-6).sum())
+    if active < MIN_ACTIVE_FEATURES:
+        problems.append(f"seulement {active} feature(s) active(s) (< {MIN_ACTIVE_FEATURES})")
+    return problems
+
+
+def check_top_factors(factors: list[dict], feature_names: list[str], k: int) -> list[str]:
+    """Vérifie une explication locale : k facteurs, connus, distincts, triés par |SHAP|."""
+    problems = []
+    names = [f["feature"] for f in factors]
+    if len(factors) != k:
+        problems.append(f"{len(factors)} facteurs au lieu de {k}")
+    if len(set(names)) != len(names):
+        problems.append(f"facteurs en double : {names}")
+    if unknown := set(names) - set(feature_names):
+        problems.append(f"features inconnues : {sorted(unknown)}")
+    magnitudes = [abs(f["shap_value"]) for f in factors]
+    if magnitudes != sorted(magnitudes, reverse=True):
+        problems.append("facteurs non triés par |SHAP| décroissant")
+    for f in factors:
+        expected = INCREASES if f["shap_value"] > 0 else DECREASES
+        if f["effect"] != expected:
+            problems.append(f"sens incohérent pour '{f['feature']}'")
+    return problems

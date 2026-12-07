@@ -44,7 +44,9 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from src import config, plots
 from src.data import load_splits
 from src.explain import (
+    ADDITIVITY_TOL,
     additivity_error,
+    check_global_importance,
     global_importance,
     make_explainer,
     shap_values,
@@ -170,7 +172,7 @@ def shap_artifacts(classifier, X_test, raw_test, proba, out: Path) -> tuple[dict
     explainer = make_explainer(classifier)
     values, base_value = shap_values(explainer, X_test)
     err = additivity_error(values, base_value, proba)
-    if err > 1e-3:
+    if err > ADDITIVITY_TOL:
         raise RuntimeError(f"Additivité SHAP violée (écart max = {err:.2e})")
 
     names = list(X_test.columns)
@@ -188,6 +190,8 @@ def shap_artifacts(classifier, X_test, raw_test, proba, out: Path) -> tuple[dict
     )
 
     importance = global_importance(values, names)
+    if problems := check_global_importance(importance):
+        raise RuntimeError(f"Explications globales invalides : {problems}")
     importance.to_csv(out / "global_importance.csv", index=False)
     (out / "global_importance.json").write_text(
         importance.to_json(orient="records", indent=2), encoding="utf-8"
